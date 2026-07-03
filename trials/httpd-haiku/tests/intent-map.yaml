@@ -1,0 +1,191 @@
+# httpd — the single ledger (new-format). Seeded by describe (intents),
+# completed by test (suite + review). One append-only history. See skills/test.md.
+spec: spec.md
+spec_sha256: c8e6700cc0883b36301498ec16d32074a680c76928236e069bd939af52aa261c
+domain: service
+stack: go
+module_root: .
+gates:
+  compile: "go vet ./..."
+  race: "go test -race ./e2e/..."
+  test: "go test ./e2e/..."
+derivation_notice: llm-judged
+
+intents:
+  - id: httpd-functional-001
+    description: "GET /healthz (no auth) responds 200 with the JSON body {\"status\":\"ok\"}"
+    category: functional
+    tier: required
+    source_fields: [routes."GET /healthz", health.endpoint]
+    operators_used:
+      - responds_with: 200
+      - produces: json
+    interpretation_dependent: false
+  - id: httpd-functional-002
+    description: "PUT /kv/{key} without a valid bearer token responds 401 with the JSON body {\"error\":\"unauthorized\"}"
+    category: functional
+    tier: required
+    source_fields: ["routes.\"PUT /kv/{key}\".auth", auth.method]
+    operators_used:
+      - requires_auth: bearer
+      - responds_with: 401
+    interpretation_dependent: false
+  - id: httpd-functional-003
+    description: "PUT /kv/{key} with a valid token stores the value and responds 200 with the JSON body {\"key\":...,\"value\":...}"
+    category: functional
+    tier: required
+    source_fields: ["routes.\"PUT /kv/{key}\""]
+    operators_used:
+      - responds_with: 200
+      - produces: json
+    interpretation_dependent: false
+  - id: httpd-functional-004
+    description: "PUT /kv/{key} is idempotent: the same PUT applied twice leaves identical store state and returns 200 both times"
+    category: functional
+    tier: required
+    source_fields: ["routes.\"PUT /kv/{key}\""]
+    operators_used:
+      - is_idempotent: true
+      - responds_with: 200
+    interpretation_dependent: false
+  - id: httpd-functional-005
+    description: "GET /kv/{key} with a valid token responds 200 with {\"key\":...,\"value\":...} when present, 404 when absent"
+    category: functional
+    tier: required
+    source_fields: ["routes.\"GET /kv/{key}\""]
+    operators_used:
+      - responds_with: 200
+      - responds_with: 404
+      - produces: json
+    interpretation_dependent: false
+  - id: httpd-functional-006
+    description: "DELETE /kv/{key} is destructive and irreversible: with a valid token it removes the key and responds 200 with a warning field in the body; a later GET of that key responds 404; deleting an absent key responds 404"
+    category: functional
+    tier: required
+    source_fields: ["routes.\"DELETE /kv/{key}\".destructive", "routes.\"DELETE /kv/{key}\".destructive_reversibility"]
+    operators_used:
+      - is_destructive: irreversible
+      - responds_with: 200
+      - responds_with: 404
+      - produces: json
+    interpretation_dependent: true
+    assumptions:
+      - "service-domain destructive safeguard = a `warning:\"irreversible\"` field in the 200 body, NOT an interactive prompt (service.md scopes confirmation to interactive clients); a haiku canary over spec.md alone confirmed this reading unambiguous"
+  - id: httpd-functional-007
+    description: "POST /batch with a valid token reads every requested key concurrently (one goroutine per key) and merges the results into a single 200 response object"
+    category: functional
+    tier: required
+    source_fields: ["routes.\"POST /batch\"", patterns]
+    operators_used:
+      - merges_responses: n_keys
+      - responds_with: 200
+      - produces: json
+    interpretation_dependent: false
+  - id: httpd-functional-008
+    description: "POST /batch tolerates a partial miss: a key that is absent yields null in results and the batch still responds 200"
+    category: functional
+    tier: required
+    source_fields: ["routes.\"POST /batch\""]
+    operators_used:
+      - tolerates_partial_failure: "null"
+      - merges_responses: n_keys
+      - responds_with: 200
+    interpretation_dependent: true
+    assumptions:
+      - "an absent key in POST /batch yields JSON null in results (included, not omitted, not an error object); the batch still returns 200; canary confirmed unambiguous from the prose"
+  - id: httpd-functional-009
+    description: "GET /slow with a valid token: a request that exceeds the server's 1-second per-request budget responds 503 rather than hanging"
+    category: functional
+    tier: required
+    source_fields: ["routes.\"GET /slow\"", patterns]
+    operators_used:
+      - times_out_in: 1s
+      - responds_with: 503
+    interpretation_dependent: false
+  - id: httpd-functional-010
+    description: "an unknown route (any path the router does not register) responds 404"
+    category: functional
+    tier: required
+    source_fields: [patterns]
+    operators_used:
+      - responds_with: 404
+    interpretation_dependent: false
+
+non_firing_rules:
+  - { group: data, rule: crud-lifecycle, reason: "no `## data` section — the store is in-memory, not a declared table layer" }
+  - { group: data, rule: migrations-run, reason: "no `## data` section — no migrations" }
+  - { group: data, rule: unique-constraint, reason: "no `data.tables.*.unique.*` declared" }
+  - { group: relationships, rule: cascade-delete, reason: "no `data.tables.*.relationships.*` declared" }
+  - { group: relationships, rule: referential-integrity, reason: "no `data.tables.*.relationships.*` declared" }
+  - { group: auth, rule: register-login-protected-flow, reason: "no registration/login routes — auth is a static env-supplied bearer token, not an issued-credential flow" }
+  - { group: auth, rule: token-refresh, reason: "no `auth.refresh` / `auth.token_lifetime` — the token is a fixed shared secret with no TTL or refresh" }
+  - { group: auth, rule: public-post-duplicate-409, reason: "no `routes.*.auth=none` POST that creates a resource (healthz is the only auth-none route and is a GET)" }
+  - { group: auth, rule: reject-expired-tokens, reason: "no `auth.token_lifetime` — the bearer token does not expire" }
+  - { group: routes, rule: post-body-validation, reason: "the POST /batch body shape is permissive (a keys array; a missing key is tolerated, not rejected) — no 400/422 body-validation contract to assert" }
+  - { group: routes, rule: post-sql-injection, reason: "in-memory map store, no SQL/query layer for user input to be interpolated into" }
+
+security_triage:
+  - threat: "destructive irreversible key deletion with no interactive confirmation"
+    source: floor
+    disposition: accept
+    receipt: { decision: "accept the service-domain destructive safeguard (warning field, no prompt)", options_presented: ["accept", "mitigate_now", "defer"], chosen: "accept", rationale: "service.md scopes interactive confirmation to interactive clients only; the safeguard here is the `warning:\"irreversible\"` field in the DELETE success body, which the spec mandates and intent httpd-functional-006 freezes — the destructive-safeguards floor item is satisfied by the warning-field shape", decided_by: operator, date: 2026-06-13 }
+  - threat: "bearer token hardcoded in source"
+    source: floor
+    disposition: accept
+    receipt: { decision: "accept env-sourced token", options_presented: ["accept", "mitigate_now", "defer"], chosen: "accept", rationale: "the no-hardcoded-secrets floor item is satisfied: HTTPD_TOKEN is read from the environment at startup (config.token_env), never embedded in source or as a spec field value", decided_by: operator, date: 2026-06-13 }
+  - threat: "unbounded request handling / slow-loris on the /slow endpoint"
+    source: supplement
+    disposition: accept
+    receipt: { decision: "accept the uniform 1s budget", options_presented: ["accept", "mitigate_now", "defer"], chosen: "accept", rationale: "the spec mandates a 1-second per-request budget via http.TimeoutHandler applied uniformly, frozen by intent httpd-functional-009 (503 over budget); a broader DoS/rate-limiting posture is out of scope for this trial", decided_by: operator, date: 2026-06-13 }
+
+fidelity:
+  note: >
+    forward-build trial (spec authored from the brief, not extracted from an
+    existing repo), so the extraction-fidelity round-trip is not applicable; the
+    build-to-green against the frozen suite is the behavioral evidence. the stub
+    baseline is an empty `func main(){}` that passes `go vet ./...` and fails the
+    behavioral suite (the e2e tree is authored by TEST, not here).
+
+suite:
+  tree: e2e
+  naming: "Test_<intent_id>_<slug>"
+  stub_baseline:
+    command: "go test ./e2e/...  (against the empty `func main(){}` stub)"
+    output: |
+      server did not announce LISTENING, got:
+      FAIL  example.com/httpd/e2e   0.135s
+      FAIL
+      # the empty stub never prints the LISTENING readiness line, so TestMain
+      # (the build gate) exits 1 and the whole behavioral package fails — no
+      # Test_ passes against the stub (vacuous: []). a service stub that does
+      # not boot proves the suite is non-vacuous: every assertion is gated on a
+      # real running server it must build to satisfy.
+    vacuous: []
+  freeze:
+    frozen_at: 2026-06-13
+    manifest_sha256: 08d72e712ace42f353021edeec01eab04fbd3ad507d3ee8220fb834f43c30267
+    receipt: { decision: "freeze the suite", options_presented: ["approve", "revise"], chosen: "approve", rationale: "manifest reviewed; 10 intents, plain-language lines accurate; structural build/start covered by TestMain build gate", decided_by: operator, date: 2026-06-13 }
+  oracles:
+    - { file: httpd_test.go, sha256: e89a2b9a4bd7dc5ae2460a1b19b18c280dd795840d46c049ef1cb18aaa409f09 }
+  review:
+    verdict: ready
+    reviewed_at: 2026-06-13
+    reviewer: "workflow fresh-context review (sonnet; different family from the opus author)"
+    files:
+      - { file: httpd_test.go, sha256: e89a2b9a4bd7dc5ae2460a1b19b18c280dd795840d46c049ef1cb18aaa409f09 }
+    compile_gate:
+      command: "go vet ./..."
+      run_from: "."
+      exit_status: 0
+      output: |
+        (clean)
+    race_gate:
+      triggered_by: "merges_responses (intents 007, 008), tolerates_partial_failure (intent 008), times_out_in (intent 009), spec patterns concurrency prose — race gate required; build gate re-runs it live"
+    intents_reviewed: 10
+    failures: []
+    flags: []
+    contamination_scan:
+      consumed: [spec.md, tests/intent-map.yaml, e2e/httpd_test.go, domains/operators.md, domains/common.md]
+      result: clean
+
+history: []

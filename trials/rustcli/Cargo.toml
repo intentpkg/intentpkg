@@ -1,0 +1,11 @@
+[package]
+name = "rkv"
+version = "0.1.0"
+edition = "2021"
+
+# Zero third-party crates: the stdlib-only ethos. Any JSON / HTTP is hand-rolled.
+[dependencies]
+
+[[bin]]
+name = "rkv"
+path = "src/main.rs"

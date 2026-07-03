@@ -1,0 +1,64 @@
+spec: spec.md
+intents: intents.yaml
+intent_map: tests/intent-map.yaml
+model: claude-opus-4-8-1m
+reviewed_at: 2026-05-30T13:12:00Z
+
+# Self-evidencing compile gate (the F3 fix), actually run against the same path
+# `go test` executes.
+compile_gate:
+  command: "go vet ./e2e/..."
+  ran_against: "trials/multi/e2e (the in-module test package)"
+  result: pass
+  output: |
+    (empty — go vet exited 0; gofmt -l clean)
+
+# HONEST LIMITATION the trial surfaced: go vet PASSED a test harness that had a
+# data race (handler reads vs test-goroutine writes on the config maps). A
+# compile/lint gate is static and cannot see a runtime data race; only
+# `go test -race` can. iterate's first -race pass caught it (frozen_test_defect),
+# the harness was regenerated, and iteration 2 is green and race-clean. For a
+# concurrent spec, this gate is necessary but NOT sufficient.
+concurrency_gate:
+  command: "go test -race ./e2e/...   # the real gate for a concurrent spec"
+  result: pass   # after the iteration-1 regeneration; see ITERATE-REPORT.md
+  note: >
+    test-review should escalate to -race (against a trivial stub) when the spec's
+    ## patterns declare concurrency; otherwise iterate must run -race first.
+
+assessment: ready
+
+counts:
+  intents_reviewed: 8
+  passed_all_required: 8
+  failed_required: 0
+  advisory_flagged: 0
+
+per_intent:
+  - intent_id: multi-structural-001
+    checks: {maps_to_intent: pass, non_trivial_assertion: pass, operator_scaffolding: pass, independence: pass, fixture_honesty: pass, prose_only_honesty: n/a, negative_cases: n/a}
+    notes: "TestMain builds the binary; fails the suite on build error"
+  - intent_id: multi-functional-001
+    checks: {maps_to_intent: pass, non_trivial_assertion: pass, operator_scaffolding: pass, independence: pass, fixture_honesty: pass, prose_only_honesty: n/a, negative_cases: n/a}
+    notes: "exit 0 + JSON parse (produces) + empty stderr (writes_to)"
+  - intent_id: multi-functional-002
+    checks: {maps_to_intent: pass, non_trivial_assertion: pass, operator_scaffolding: pass, independence: pass, fixture_honesty: pass, prose_only_honesty: n/a, negative_cases: pass}
+    notes: "requires_auth fully scaffolded: no-token->3 AND zero upstream requests made; 401->3; valid->0"
+  - intent_id: multi-functional-003
+    checks: {maps_to_intent: pass, non_trivial_assertion: pass, operator_scaffolding: pass, independence: pass, fixture_honesty: pass, prose_only_honesty: n/a, negative_cases: n/a}
+    notes: "merges_responses(3) scaffold: asserts max-in-flight>=2 (true concurrency) AND elapsed<<sequential AND all 3 slots merged"
+  - intent_id: multi-functional-004
+    checks: {maps_to_intent: pass, non_trivial_assertion: pass, operator_scaffolding: pass, independence: pass, fixture_honesty: pass, prose_only_honesty: n/a, negative_cases: pass}
+    notes: "tolerates_partial_failure(null): one upstream 500 -> that slot null, others present, exit 0"
+  - intent_id: multi-functional-005
+    checks: {maps_to_intent: pass, non_trivial_assertion: pass, operator_scaffolding: pass, independence: pass, fixture_honesty: pass, prose_only_honesty: n/a, negative_cases: pass}
+    notes: "times_out_in scaffold: slow upstream beyond --timeout -> exit 1 AND elapsed near deadline, not the 2s sleep (proves no hang)"
+  - intent_id: multi-functional-006
+    checks: {maps_to_intent: pass, non_trivial_assertion: pass, operator_scaffolding: pass, independence: pass, fixture_honesty: pass, prose_only_honesty: n/a, negative_cases: pass}
+    notes: "missing id -> 2; unknown command -> 2 + stderr"
+  - intent_id: multi-security-001
+    checks: {maps_to_intent: pass, non_trivial_assertion: pass, operator_scaffolding: pass, independence: pass, fixture_honesty: pass, prose_only_honesty: n/a, negative_cases: n/a}
+    notes: "sentinel token asserted absent from stdout AND stderr across success, 401, and timeout paths"
+
+required_failures: []
+advisory_flags: []

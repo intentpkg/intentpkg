@@ -1,0 +1,13 @@
+[package]
+name = "rkvd"
+version = "0.1.0"
+edition = "2021"
+license = "ISL"
+publish = false
+
+# ZERO third-party crates: the HTTP surface is hand-rolled over std::net.
+# (no [dependencies] table on purpose.)
+
+[[bin]]
+name = "rkvd"
+path = "src/main.rs"

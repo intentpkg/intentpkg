@@ -1,0 +1,57 @@
+# the driver binary, produced by `go build -o intentpkg .` (the quickstart's first command)
+/intentpkg
+
+# Rust trial build artifacts (Cargo.toml + Cargo.lock are committed; target/ is not)
+trials/*/target/
+
+# Python trial artifacts (bytecode caches; the .py sources are committed)
+__pycache__/
+trials/*/**/__pycache__/
+*.pyc
+
+# trial binaries and build artifacts
+trials/*/src/sgx
+trials/*/src/**/*.test
+trials/*/src/bin/
+trials/*/src/dist/
+# per-trial compiled binaries (named after the module: kv, multi, noteapi, …)
+trials/kv/kv
+trials/kv-evolution/kv
+trials/multi/multi
+trials/noteapi/noteapi
+trials/kv-xmodel/kv
+trials/kv-haiku/kv
+trials/multi-sonnet/multi
+trials/multi-haiku/multi
+trials/noteapi-sonnet/noteapi
+trials/noteapi-haiku/noteapi
+trials/counter-ab/counter
+trials/tdo/tdo
+trials/tdo-evolve/tdo-evolve
+trials/tdo-haiku/tdo
+trials/httpd/httpd
+trials/httpd-haiku/httpd-haiku
+trials/mcpcalc/mcpcalc
+trials/kv-extracted/kv-extracted
+
+# runtime store artifacts written by trial binaries during ad-hoc / mutation runs
+# (the mutation drill perturbs store-path resolution, so a mutant binary can write
+# its default store into the e2e cwd; these are never source)
+trials/*/e2e/*.json
+trials/tdo/tdo.json
+kv-store.json
+*.kv-*.tmp
+
+# Go driver: the compiled single binary (built from the repo-root module).
+# Source is tracked (go.mod, *.go); the binary itself is a build artifact.
+/intentpkg
+
+# language conventions
+*.log
+.DS_Store
+node_modules/
+__pycache__/
+*.pyc
+target/
+regression/last-run.log
+dist/

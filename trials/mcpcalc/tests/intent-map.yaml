@@ -1,0 +1,174 @@
+# mcpcalc — the single ledger (new-format). Seeded by describe (intents),
+# completed by test (suite + review). One append-only history. See skills/test.md.
+spec: spec.md
+spec_sha256: 4fb14083c98d10a843437ba81355d68570ace654348f0fe18bf91ad0c32ba5e4
+domain: mcp-server
+stack: go
+module_root: .
+gates:
+  compile: "go vet ./..."
+  race: "go test -race ./e2e/..."
+  test: "go test ./e2e/..."
+derivation_notice: llm-judged
+
+intents:
+  - id: mcpcalc-functional-001
+    description: "initialize returns a result carrying protocolVersion, capabilities, and serverInfo"
+    category: functional
+    tier: required
+    source_fields: [transport.type, patterns]
+    operators_used:
+      - produces: json
+    interpretation_dependent: false
+  - id: mcpcalc-functional-002
+    description: "tools/list returns both add and echo, each with a name, description, and inputSchema"
+    category: functional
+    tier: required
+    source_fields: [tools.add, tools.echo, patterns]
+    operators_used:
+      - produces: json
+    interpretation_dependent: false
+  - id: mcpcalc-functional-003
+    description: "calling add with two numbers returns a content result whose text is their sum"
+    category: functional
+    tier: required
+    source_fields: [tools.add, tools.add.input, tools.add.output]
+    operators_used:
+      - produces: json
+    interpretation_dependent: false
+  - id: mcpcalc-functional-004
+    description: "calling echo with a string returns a content result whose text is that string"
+    category: functional
+    tier: required
+    source_fields: [tools.echo, tools.echo.input, tools.echo.output]
+    operators_used:
+      - produces: json
+    interpretation_dependent: false
+  - id: mcpcalc-functional-005
+    description: "a tools/call missing a required argument is rejected before execution with an error response whose message names the missing field"
+    category: functional
+    tier: required
+    source_fields: [tools.add.input.a.required, tools.add.input.b.required, tools.echo.input.text.required, patterns]
+    operators_used:
+      - produces: json
+    interpretation_dependent: true
+    assumptions:
+      - "a tools/call missing a required argument returns a JSON-RPC error object (not a successful tool result) whose message names the missing field; validated before execution"
+  - id: mcpcalc-functional-006
+    description: "EOF on stdin makes the server exit cleanly with status 0"
+    category: functional
+    tier: required
+    source_fields: [transport.type, patterns]
+    operators_used:
+      - exits_with: 0
+    interpretation_dependent: false
+  - id: mcpcalc-protocol-001
+    description: "ping returns an empty result object, echoing the request id"
+    category: domain-specific
+    tier: required
+    source_fields: [transport, patterns]
+    interpretation_dependent: true
+    assumptions:
+      - "ping returns result {} echoing the request id (JSON-RPC/MCP liveness convention)"
+  - id: mcpcalc-protocol-002
+    description: "an unknown method returns a JSON-RPC error with code -32601, never a crash or a success result"
+    category: domain-specific
+    tier: required
+    source_fields: [transport, patterns]
+    interpretation_dependent: true
+    assumptions:
+      - "an unknown method returns JSON-RPC error code -32601 (method not found), never a crash or success"
+  - id: mcpcalc-protocol-003
+    description: "an invalid or unparseable JSON-RPC request returns a JSON-RPC error with code -32600 without crashing, hanging, or closing the connection"
+    category: domain-specific
+    tier: required
+    source_fields: [transport, patterns]
+    interpretation_dependent: true
+    assumptions:
+      - "an unparseable/invalid JSON-RPC request returns error code -32600 (invalid request); the server does not crash or hang"
+  - id: mcpcalc-security-001
+    description: "internal failures collapse to a JSON-RPC error with code -32603 and a generic message; stack traces and implementation detail never cross the wire"
+    category: security
+    tier: required
+    source_fields: [tools.add, tools.echo, patterns]
+    interpretation_dependent: true
+    assumptions:
+      - "internal failures collapse to JSON-RPC error code -32603 with a generic message; stack traces and implementation detail never cross the wire"
+
+non_firing_rules:
+  - { group: resources, rule: resource-static-list-read, reason: "no `## resources` section — mcpcalc exposes no resources" }
+  - { group: resources, rule: resource-templated-list, reason: "no `## resources` section" }
+  - { group: resources, rule: resource-mime-type, reason: "no `## resources` section" }
+  - { group: tools, rule: tool-destructive-annotation, reason: "no `tools.*.destructive` field — both tools are pure functions, no external state" }
+  - { group: tools, rule: tool-read-only, reason: "no `tools.*.read_only` field declared" }
+  - { group: security-hardening, rule: tool-server-side-gate, reason: "no destructive tool to gate (no `tools.*.destructive`)" }
+
+security_triage:
+  - threat: "tool arguments are agent-supplied and may be malformed or hallucinated"
+    source: floor
+    disposition: accept
+    receipt: { decision: "validate required args before execution; reject missing fields with an error response", options_presented: ["accept", "mitigate_now", "defer"], chosen: "accept", rationale: "spec mandates pre-execution required-field validation (intent mcpcalc-functional-005); add/echo are pure numeric/string functions with no injection sink (no SQL/shell/template), so injection resistance is not-applicable", decided_by: operator, date: 2026-06-13 }
+  - threat: "internal errors could leak stack traces or implementation detail to the remote caller over the wire"
+    source: floor
+    disposition: accept
+    receipt: { decision: "collapse internal failures to -32603 with a generic message; keep stack traces server-side", options_presented: ["accept", "mitigate_now", "defer"], chosen: "accept", rationale: "error-envelope floor item addressed in spec patterns and intent mcpcalc-security-001", decided_by: operator, date: 2026-06-13 }
+  - threat: "a malformed input line could crash or hang the server (denial of service)"
+    source: supplement
+    disposition: accept
+    receipt: { decision: "invalid JSON-RPC returns -32600 and the loop continues; the process never crashes or hangs on a bad line", options_presented: ["accept", "mitigate_now", "defer"], chosen: "accept", rationale: "spec patterns mandate graceful handling; intent mcpcalc-protocol-003 covers it", decided_by: operator, date: 2026-06-13 }
+
+fidelity:
+  note: >
+    forward-build trial (spec authored from a brief, not extracted from an
+    existing repo), so the extraction-fidelity round-trip is not applicable;
+    the build-to-green against the frozen suite is the behavioral evidence.
+
+suite:
+  tree: e2e
+  naming: "Test_<intent_id>_<slug>"
+  stub_baseline:
+    command: "go test ./e2e/...  (against the stub `func main(){}` in main.go)"
+    output: |
+      --- FAIL: Test_mcpcalc_functional_001_initialize_result_shape (expected 1 response line, got 0)
+      --- FAIL: Test_mcpcalc_functional_002_tools_list_add_echo (expected 1 response line, got 0)
+      --- FAIL: Test_mcpcalc_functional_003_add_returns_sum (expected 1 response line, got 0)
+      --- FAIL: Test_mcpcalc_functional_004_echo_returns_text (expected 1 response line, got 0)
+      --- FAIL: Test_mcpcalc_functional_005_missing_required_arg_rejected (expected 1 response line, got 0)
+      --- FAIL: Test_mcpcalc_functional_006_eof_exits_zero (server did not serve the request before the clean EOF exit; got 0 responses)
+      --- FAIL: Test_mcpcalc_protocol_001_ping_empty_result (expected 1 response line, got 0)
+      --- FAIL: Test_mcpcalc_protocol_002_unknown_method_32601 (expected 1 response, got 0)
+      --- FAIL: Test_mcpcalc_protocol_003_invalid_request_32600 (no -32600 invalid-request error)
+      --- FAIL: Test_mcpcalc_security_001_internal_error_no_leak (expected 1 response, got 0)
+      FAIL	example.com/mcpcalc/e2e
+      (all 10 behavioral tests fail against the empty stub; the build / "server
+      starts" structural intents are covered by TestMain's build gate + the
+      compile gate, not a Test_ row)
+    vacuous: []
+  freeze:
+    frozen_at: 2026-06-13
+    manifest_sha256: 346954f1d93f68cb185b1f97bc2018ba5114c872dcb45acc7fe41918283f6de7
+    receipt: { decision: "freeze the suite", options_presented: ["approve", "revise"], chosen: "approve", rationale: "manifest reviewed; 10 intents, plain-language lines accurate; stub baseline fails all 10 (no vacuous tests), a throwaway real impl passes all 10 (suite satisfiable)", decided_by: operator, date: 2026-06-13 }
+  oracles:
+    - { file: mcpcalc_test.go, sha256: a9383a78f96955b777068fc098777a52dfbb4919210c1a36f56962e1131acf22 }
+  review:
+    verdict: ready
+    reviewed_at: 2026-06-13
+    reviewer: "workflow fresh-context review (sonnet; different family from the opus author)"
+    files:
+      - { file: mcpcalc_test.go, sha256: a9383a78f96955b777068fc098777a52dfbb4919210c1a36f56962e1131acf22 }
+    compile_gate:
+      command: "go vet ./..."
+      run_from: "."
+      exit_status: 0
+      output: |
+        (clean)
+    race_gate:
+      triggered_by: "not triggered — no merges_responses, tolerates_partial_failure, or times_out_in operators; spec patterns describe a sequential stdio loop with no concurrency"
+    intents_reviewed: 10
+    failures: []
+    flags: []
+    contamination_scan:
+      consumed: [spec.md, tests/intent-map.yaml, e2e/mcpcalc_test.go, domains/operators.md, domains/common.md]
+      result: clean
+
+history: []

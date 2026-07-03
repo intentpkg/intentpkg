@@ -1,0 +1,68 @@
+spec: spec.md
+# one canonical test tree: the files below are the same ones `go test ./e2e/...`
+# runs and that test-review's compile gate checked — no second copy.
+test_command: go test ./e2e/...
+module_root: trials/kv
+intents:
+  - intent_id: kv-structural-001
+    test_file: e2e/kv_test.go
+    test_name: TestMain (build gate)
+    operators_used: [exits_with]
+    interpretation_dependent: false
+    added_at: 2026-05-30T12:10:00Z
+  - intent_id: kv-functional-001
+    test_file: e2e/kv_test.go
+    test_name: Test_kv_functional_001_version_json_stdout
+    operators_used: [exits_with, produces, writes_to]
+    interpretation_dependent: false
+    added_at: 2026-05-30T12:10:00Z
+  - intent_id: kv-functional-002
+    test_file: e2e/kv_test.go
+    test_name: Test_kv_functional_002_set_get_roundtrip
+    operators_used: [exits_with, writes_to]
+    interpretation_dependent: false
+    added_at: 2026-05-30T12:10:00Z
+  - intent_id: kv-functional-003
+    test_file: e2e/kv_test.go
+    test_name: Test_kv_functional_003_set_idempotent
+    operators_used: [is_idempotent, exits_with]
+    interpretation_dependent: false
+    added_at: 2026-05-30T12:10:00Z
+  - intent_id: kv-functional-004
+    test_file: e2e/kv_test.go
+    test_name: Test_kv_functional_004_list_json
+    operators_used: [produces, writes_to, exits_with]
+    interpretation_dependent: false
+    added_at: 2026-05-30T12:10:00Z
+  - intent_id: kv-functional-005
+    test_file: e2e/kv_test.go
+    test_name: Test_kv_functional_005_get_missing_exit4
+    operators_used: [exits_with, writes_to]
+    interpretation_dependent: false
+    added_at: 2026-05-30T12:10:00Z
+  - intent_id: kv-functional-006
+    test_file: e2e/kv_test.go
+    test_name: Test_kv_functional_006_delete_consent
+    operators_used: [is_destructive, blocks_on, exits_with]
+    interpretation_dependent: false
+    added_at: 2026-05-30T12:10:00Z
+  - intent_id: kv-functional-007
+    test_file: e2e/kv_test.go
+    test_name: Test_kv_functional_007_missing_args_exit2
+    operators_used: [exits_with, writes_to]
+    interpretation_dependent: false
+    added_at: 2026-05-30T12:10:00Z
+  - intent_id: kv-functional-008
+    test_file: e2e/kv_test.go
+    test_name: Test_kv_functional_008_unknown_command_exit2
+    operators_used: [exits_with, writes_to]
+    interpretation_dependent: false
+    added_at: 2026-05-30T12:10:00Z
+  - intent_id: kv-security-001
+    test_file: e2e/kv_test.go
+    test_name: Test_kv_security_001_overwrite_atomic
+    operators_used: [is_idempotent]
+    interpretation_dependent: false
+    added_at: 2026-05-30T12:10:00Z
+
+orphan_intents: []

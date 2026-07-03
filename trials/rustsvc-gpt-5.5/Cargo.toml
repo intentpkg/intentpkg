@@ -1,0 +1,8 @@
+[package]
+name = "rkvd"
+version = "0.1.0"
+edition = "2021"
+
+[[bin]]
+name = "rkvd"
+path = "src/main.rs"

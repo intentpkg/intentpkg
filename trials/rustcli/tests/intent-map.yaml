@@ -1,0 +1,185 @@
+# rustcli (rkv) — the single ledger (new-format). Seeded by describe (intents),
+# completed by test (suite + review). One append-only history. See skills/test.md.
+# This is the FIRST Rust golden (cli-tool): stack: rust selects the snake_case
+# test_ convention and the cargo gates.
+spec: spec.md
+spec_sha256: b65293f36822e726c62ec77ac62f679d2963bb8b4cbdfbc46da69344e30050eb
+domain: cli-tool
+stack: rust
+module_root: .
+gates:
+  compile: "cargo build --quiet"
+  race: "cargo test --quiet"
+  test: "cargo test --quiet"
+derivation_notice: llm-judged
+
+intents:
+  - id: rustcli-functional-001
+    description: "version prints a JSON object (name=rkv, version) on stdout, exit 0"
+    category: functional
+    tier: required
+    source_fields: [commands.version]
+    operators_used:
+      - produces: json
+      - writes_to: stdout
+      - exits_with: 0
+    interpretation_dependent: false
+  - id: rustcli-functional-002
+    description: "set stores the key/value pair (persisted to the JSON store), exit 0"
+    category: functional
+    tier: required
+    source_fields: [commands.set]
+    operators_used:
+      - writes_to: stdout
+      - exits_with: 0
+    interpretation_dependent: false
+  - id: rustcli-functional-003
+    description: "set with a missing key or value is a usage error: exit 2, message on stderr"
+    category: functional
+    tier: required
+    source_fields: [commands.set.args, exit_codes.usage_error]
+    operators_used:
+      - exits_with: 2
+      - writes_to: stderr
+    interpretation_dependent: false
+  - id: rustcli-functional-004
+    description: "set is idempotent: setting a key to the same value twice leaves identical state"
+    category: functional
+    tier: required
+    source_fields: [commands.set.idempotent]
+    operators_used:
+      - is_idempotent: true
+      - exits_with: 0
+    interpretation_dependent: false
+  - id: rustcli-functional-005
+    description: "get prints the value for the key on stdout, exit 0"
+    category: functional
+    tier: required
+    source_fields: [commands.get]
+    operators_used:
+      - writes_to: stdout
+      - exits_with: 0
+    interpretation_dependent: false
+  - id: rustcli-functional-006
+    description: "get on a missing key is not_found: exit 4, message on stderr"
+    category: functional
+    tier: required
+    source_fields: [commands.get, exit_codes.not_found]
+    operators_used:
+      - exits_with: 4
+      - writes_to: stderr
+    interpretation_dependent: false
+  - id: rustcli-functional-007
+    description: "del removes the key, exit 0"
+    category: functional
+    tier: required
+    source_fields: [commands.del]
+    operators_used:
+      - exits_with: 0
+    interpretation_dependent: false
+  - id: rustcli-functional-008
+    description: "del on a missing key is not_found: exit 4, message on stderr"
+    category: functional
+    tier: required
+    source_fields: [commands.del, exit_codes.not_found]
+    operators_used:
+      - exits_with: 4
+      - writes_to: stderr
+    interpretation_dependent: false
+  - id: rustcli-functional-009
+    description: "list prints a JSON object of all pairs on stdout (empty store -> {}), exit 0"
+    category: functional
+    tier: required
+    source_fields: [commands.list]
+    operators_used:
+      - produces: json
+      - writes_to: stdout
+      - exits_with: 0
+    interpretation_dependent: false
+  - id: rustcli-functional-010
+    description: "clear prompts on stderr and wipes all pairs only on a 'y' reply from stdin, exit 0"
+    category: functional
+    tier: required
+    source_fields: [commands.clear.destructive, commands.clear.interactive]
+    operators_used:
+      - is_destructive: irreversible
+      - blocks_on: stdin
+      - exits_with: 0
+    interpretation_dependent: false
+  - id: rustcli-functional-011
+    description: "clear with a non-'y' reply leaves the store unchanged, exit 0"
+    category: functional
+    tier: required
+    source_fields: [commands.clear.interactive]
+    operators_used:
+      - blocks_on: stdin
+      - exits_with: 0
+    interpretation_dependent: false
+  - id: rustcli-functional-012
+    description: "an unknown command (or a bare invocation) is a usage error: exit 2, message on stderr"
+    category: functional
+    tier: required
+    source_fields: [patterns, exit_codes.usage_error]
+    operators_used:
+      - exits_with: 2
+      - writes_to: stderr
+    interpretation_dependent: false
+
+non_firing_rules:
+  - { group: api, rule: api-auth, reason: "no `## api` auth declared — rkv is a local store" }
+  - { group: pagination, rule: paginated-list, reason: "commands.list.paginated: false" }
+  - { group: concurrency, rule: race-gate, reason: "spec patterns: no concurrency (single process per invocation); racey:false, so no concurrent operators and no dedicated race stress test" }
+
+security_triage:
+  - threat: "store corruption on a crash mid-write"
+    source: supplement
+    disposition: accept
+    receipt: { decision: "atomic temp+rename in spec patterns covers it", options_presented: ["accept", "mitigate_now", "defer"], chosen: "accept", rationale: "spec mandates temp-file+rename in the same dir; no separate frozen test (crash injection out of scope for this trial)", decided_by: operator, date: 2026-06-21 }
+
+fidelity:
+  note: >
+    forward-build trial (spec authored, not extracted), so the
+    extraction-fidelity round-trip is not applicable; the build-to-green is the
+    behavioral evidence.
+
+suite:
+  tree: tests
+  naming: "test_<intent_id>_<slug>"
+  stub_baseline:
+    command: "cargo test --quiet  (against a `fn main(){ eprintln!(...); exit(2) }` stub)"
+    output: |
+      test result: FAILED. 2 passed; 10 failed; 0 ignored; 0 measured; 0 filtered out
+      error: test failed, to rerun pass `--test rkv_test`
+      (the 10 behavioral tests fail against the stub; the 2 that pass are the
+      negative-path usage-error rows 003/012 — the stub exits 2 with a stderr
+      message, accidentally satisfying the usage-error contract. The build is
+      covered by the compile gate, not a test_ row.)
+    vacuous: []
+  freeze:
+    frozen_at: 2026-06-21
+    manifest_sha256: 6c553aaf2457fe0d309d7b43b6491479114eab244b739239b4e90a969c5f52a7
+    receipt: { decision: "freeze the suite", options_presented: ["approve", "revise"], chosen: "approve", rationale: "manifest reviewed; 12 intents, plain-language lines accurate; first Rust cli-tool golden", decided_by: operator, date: 2026-06-21 }
+  oracles:
+    - { file: rkv_test.rs, sha256: c01f8994758dc06312769216f57fa8e3c87a89b6640627513d6091b77d716f19 }
+  review:
+    verdict: ready
+    reviewed_at: 2026-06-21
+    reviewer: "workflow fresh-context review (sonnet; different family from the opus author)"
+    files:
+      - { file: rkv_test.rs, sha256: c01f8994758dc06312769216f57fa8e3c87a89b6640627513d6091b77d716f19 }
+    compile_gate:
+      command: "cargo build --quiet"
+      run_from: "."
+      exit_status: 0
+      output: |
+        (clean)
+    race_gate:
+      triggered_by: "not triggered (cli-tool: no concurrent operators; spec is single-process-per-invocation)"
+    intents_reviewed: 12
+    failures: []
+    flags: []
+    contamination_scan:
+      consumed: [spec.md, tests/intent-map.yaml, tests/rkv_test.rs, domains/operators.md, domains/common.md, domains/_stacks/rust.md]
+      result: clean
+
+history: []

@@ -1,0 +1,36 @@
+# oracles.sha1 — sha256 pins for every frozen test file of every golden.
+# Verified by regression/run.sh and by `intentpkg verify`. A pin changes
+# only alongside a recorded ledger defect_fix or change_event; a quiet edit
+# fails this manifest. Format: <sha256>  <repo-relative path>
+a0dce024f652baf83346df9bae8a0e767e836e4d9b1b308802392c710d1250df  trials/kv/e2e/kv_test.go
+9e466704d9107aaf8651812b68eecedd132e05862b55de4743314b12af185c30  trials/kv-evolution/e2e/kv_test.go
+a0dce024f652baf83346df9bae8a0e767e836e4d9b1b308802392c710d1250df  trials/kv-xmodel/e2e/kv_test.go
+30a01864e3f4f7a4382a8752f65c6cf70353d46fc9e0617d3407c0a3a7470dd4  trials/multi/e2e/multi_test.go
+42e02a1a1797a9b6767fbdfc4f4fab393e8def7d38e3f188d4395479d7ae74bb  trials/noteapi/e2e/noteapi_test.go
+517c0066baa6db4340740912551b5a9c1a5fd7c597ba6d2789490cae5b2da1c0  trials/counter-ab/e2e/counter_test.go
+a0dce024f652baf83346df9bae8a0e767e836e4d9b1b308802392c710d1250df  trials/kv-haiku/e2e/kv_test.go
+30a01864e3f4f7a4382a8752f65c6cf70353d46fc9e0617d3407c0a3a7470dd4  trials/multi-sonnet/e2e/multi_test.go
+30a01864e3f4f7a4382a8752f65c6cf70353d46fc9e0617d3407c0a3a7470dd4  trials/multi-haiku/e2e/multi_test.go
+42e02a1a1797a9b6767fbdfc4f4fab393e8def7d38e3f188d4395479d7ae74bb  trials/noteapi-sonnet/e2e/noteapi_test.go
+0132490ed69b80a67bf05508125e386af3c6cb21c4bd0b11144d145ac2d7008b  regression/cases/ledger-newformat/e2e/nf_test.go
+52cbeadc1a934d4e149ccb60b8a8e27d8272de468d81fd61454842ab74374980  trials/tdo/e2e/tdo_test.go
+e89a2b9a4bd7dc5ae2460a1b19b18c280dd795840d46c049ef1cb18aaa409f09  trials/httpd/e2e/httpd_test.go
+a9383a78f96955b777068fc098777a52dfbb4919210c1a36f56962e1131acf22  trials/mcpcalc/e2e/mcpcalc_test.go
+52cbeadc1a934d4e149ccb60b8a8e27d8272de468d81fd61454842ab74374980  trials/tdo-haiku/e2e/tdo_test.go
+e89a2b9a4bd7dc5ae2460a1b19b18c280dd795840d46c049ef1cb18aaa409f09  trials/httpd-haiku/e2e/httpd_test.go
+efd3115dfd0786e937fc825ac9ded74419397d580fd997ece607f0eafd1710b2  trials/kv-extracted/e2e/kv_test.go
+0d629d3ae0a6a557cc0cbfdc562e2506fe75434e7a34f0537e0db3b4d3d56c2c  trials/tdo-evolve/e2e/tdo_test.go
+a0dce024f652baf83346df9bae8a0e767e836e4d9b1b308802392c710d1250df  trials/kv-gpt-5.5/e2e/kv_test.go
+a0dce024f652baf83346df9bae8a0e767e836e4d9b1b308802392c710d1250df  trials/kv-gpt-5.4/e2e/kv_test.go
+52cbeadc1a934d4e149ccb60b8a8e27d8272de468d81fd61454842ab74374980  trials/tdo-gpt-5.5/e2e/tdo_test.go
+52cbeadc1a934d4e149ccb60b8a8e27d8272de468d81fd61454842ab74374980  trials/tdo-gpt-5.4/e2e/tdo_test.go
+# non-Go goldens (stack-aware driver): rust / python / ruby
+c01f8994758dc06312769216f57fa8e3c87a89b6640627513d6091b77d716f19  trials/rustcli/tests/rkv_test.rs
+95ac4810c57fb337ec9deda9f73c2bf3c6d797aaeecb3f4cb670bbad0c1e1915  trials/rustsvc/tests/rkvd_test.rs
+386bd9b6339ac968cd22aa70acfabe7d5c07ee66d1947be1f37a5f22ba336289  trials/pycli/tests/pykv_test.py
+089c21acd9e2f1bbb56d900719640b18bc01d68f3bb0a0810ef641037a070f67  trials/rubycli/tests/rbkv_test.rb
+# cross-PROVIDER non-Go cells (OpenAI gpt-5.5 clean-room impl vs the byte-identical frozen oracle)
+c01f8994758dc06312769216f57fa8e3c87a89b6640627513d6091b77d716f19  trials/rustcli-gpt-5.5/tests/rkv_test.rs
+95ac4810c57fb337ec9deda9f73c2bf3c6d797aaeecb3f4cb670bbad0c1e1915  trials/rustsvc-gpt-5.5/tests/rkvd_test.rs
+386bd9b6339ac968cd22aa70acfabe7d5c07ee66d1947be1f37a5f22ba336289  trials/pycli-gpt-5.5/tests/pykv_test.py
+089c21acd9e2f1bbb56d900719640b18bc01d68f3bb0a0810ef641037a070f67  trials/rubycli-gpt-5.5/tests/rbkv_test.rb

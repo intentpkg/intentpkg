@@ -1,0 +1,187 @@
+# pycli (pykv) — the single ledger (new-format). Seeded by describe (intents),
+# completed by test (suite + review). One append-only history. See skills/test.md.
+# This is the FIRST Python golden (cli-tool): stack: python selects the snake_case
+# test_ convention and the compileall / unittest gates.
+spec: spec.md
+spec_sha256: 76cdcc949085eb78769ed1a2e50f5131a6765a9bff5d5cb2bf9b611eaa1892d9
+domain: cli-tool
+stack: python
+module_root: .
+gates:
+  compile: "python3 -m compileall -q src tests"
+  race: "python3 -m unittest discover -s tests -p '*_test.py'"
+  test: "python3 -m unittest discover -s tests -p '*_test.py'"
+derivation_notice: llm-judged
+
+intents:
+  - id: pycli-functional-001
+    description: "version prints a JSON object (name=pykv, version) on stdout, exit 0"
+    category: functional
+    tier: required
+    source_fields: [commands.version]
+    operators_used:
+      - produces: json
+      - writes_to: stdout
+      - exits_with: 0
+    interpretation_dependent: false
+  - id: pycli-functional-002
+    description: "set stores the key/value pair (persisted to the JSON store), exit 0"
+    category: functional
+    tier: required
+    source_fields: [commands.set]
+    operators_used:
+      - writes_to: stdout
+      - exits_with: 0
+    interpretation_dependent: false
+  - id: pycli-functional-003
+    description: "set with a missing key or value is a usage error: exit 2, message on stderr"
+    category: functional
+    tier: required
+    source_fields: [commands.set.args, exit_codes.usage_error]
+    operators_used:
+      - exits_with: 2
+      - writes_to: stderr
+    interpretation_dependent: false
+  - id: pycli-functional-004
+    description: "set is idempotent: setting a key to the same value twice leaves identical state"
+    category: functional
+    tier: required
+    source_fields: [commands.set.idempotent]
+    operators_used:
+      - is_idempotent: true
+      - exits_with: 0
+    interpretation_dependent: false
+  - id: pycli-functional-005
+    description: "get prints the value for the key on stdout, exit 0"
+    category: functional
+    tier: required
+    source_fields: [commands.get]
+    operators_used:
+      - writes_to: stdout
+      - exits_with: 0
+    interpretation_dependent: false
+  - id: pycli-functional-006
+    description: "get on a missing key is not_found: exit 4, message on stderr"
+    category: functional
+    tier: required
+    source_fields: [commands.get, exit_codes.not_found]
+    operators_used:
+      - exits_with: 4
+      - writes_to: stderr
+    interpretation_dependent: false
+  - id: pycli-functional-007
+    description: "del removes the key, exit 0"
+    category: functional
+    tier: required
+    source_fields: [commands.del]
+    operators_used:
+      - exits_with: 0
+    interpretation_dependent: false
+  - id: pycli-functional-008
+    description: "del on a missing key is not_found: exit 4, message on stderr"
+    category: functional
+    tier: required
+    source_fields: [commands.del, exit_codes.not_found]
+    operators_used:
+      - exits_with: 4
+      - writes_to: stderr
+    interpretation_dependent: false
+  - id: pycli-functional-009
+    description: "list prints a JSON object of all pairs on stdout (empty store -> {}), exit 0"
+    category: functional
+    tier: required
+    source_fields: [commands.list]
+    operators_used:
+      - produces: json
+      - writes_to: stdout
+      - exits_with: 0
+    interpretation_dependent: false
+  - id: pycli-functional-010
+    description: "clear prompts on stderr and wipes all pairs only on a 'y' reply from stdin, exit 0"
+    category: functional
+    tier: required
+    source_fields: [commands.clear.destructive, commands.clear.interactive]
+    operators_used:
+      - is_destructive: irreversible
+      - blocks_on: stdin
+      - exits_with: 0
+    interpretation_dependent: false
+  - id: pycli-functional-011
+    description: "clear with a non-'y' reply leaves the store unchanged, exit 0"
+    category: functional
+    tier: required
+    source_fields: [commands.clear.interactive]
+    operators_used:
+      - blocks_on: stdin
+      - exits_with: 0
+    interpretation_dependent: false
+  - id: pycli-functional-012
+    description: "an unknown command (or a bare invocation) is a usage error: exit 2, message on stderr"
+    category: functional
+    tier: required
+    source_fields: [patterns, exit_codes.usage_error]
+    operators_used:
+      - exits_with: 2
+      - writes_to: stderr
+    interpretation_dependent: false
+
+non_firing_rules:
+  - { group: api, rule: api-auth, reason: "no `## api` auth declared — pykv is a local store" }
+  - { group: pagination, rule: paginated-list, reason: "commands.list.paginated: false" }
+  - { group: concurrency, rule: race-gate, reason: "spec patterns: no concurrency (single process per invocation); racey:false, so no concurrent operators and no dedicated race stress test" }
+
+security_triage:
+  - threat: "store corruption on a crash mid-write"
+    source: supplement
+    disposition: accept
+    receipt: { decision: "atomic temp+rename in spec patterns covers it", options_presented: ["accept", "mitigate_now", "defer"], chosen: "accept", rationale: "spec mandates a temp-file write + os.replace rename in the same dir; no separate frozen test (crash injection out of scope for this trial)", decided_by: operator, date: 2026-06-21 }
+
+fidelity:
+  note: >
+    forward-build trial (spec authored, not extracted), so the
+    extraction-fidelity round-trip is not applicable; the build-to-green is the
+    behavioral evidence.
+
+suite:
+  tree: tests
+  naming: "test_<intent_id>_<slug>"
+  stub_baseline:
+    command: "python3 -m unittest discover -s tests -p \"*_test.py\"  (against a stub that prints usage to stderr and exits 2 for every command)"
+    output: |
+      FF.FFFFFFFF.
+      ----------------------------------------------------------------------
+      Ran 12 tests in 0.238s
+
+      FAILED (failures=10)
+      (the 10 behavioral tests fail against the stub; the 2 that pass are the
+      negative-path usage-error rows 003/012 — the stub exits 2 with a stderr
+      message, accidentally satisfying the usage-error contract. The compile gate
+      `python3 -m compileall -q src tests` exits 0; Python is byte-compiled, not
+      AOT-linked, so the build is covered by the compile gate, not a test_ row.)
+    vacuous: []
+  freeze:
+    frozen_at: 2026-06-21
+    manifest_sha256: 77771720472f8eeeeb5a2352764e2c81577fe78813e2a67c9ea1d015cc436967
+    receipt: { decision: "freeze the suite", options_presented: ["approve", "revise"], chosen: "approve", rationale: "manifest reviewed; 12 intents, plain-language lines accurate; first Python cli-tool golden", decided_by: operator, date: 2026-06-21 }
+  oracles:
+    - { file: pykv_test.py, sha256: 386bd9b6339ac968cd22aa70acfabe7d5c07ee66d1947be1f37a5f22ba336289 }
+  review:
+    verdict: ready
+    reviewed_at: 2026-06-21
+    reviewer: "workflow fresh-context review (sonnet; different family from the opus author)"
+    files:
+      - { file: pykv_test.py, sha256: 386bd9b6339ac968cd22aa70acfabe7d5c07ee66d1947be1f37a5f22ba336289 }
+    compile_gate:
+      command: "python3 -m compileall -q src tests"
+      run_from: "."
+      exit_status: 0
+      output: |
+        (clean)
+    intents_reviewed: 12
+    failures: []
+    flags: []
+    contamination_scan:
+      consumed: [spec.md, tests/intent-map.yaml, tests/pykv_test.py]
+      result: clean
+
+history: []

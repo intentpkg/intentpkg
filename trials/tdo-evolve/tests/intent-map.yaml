@@ -1,0 +1,187 @@
+# tdo — the single ledger (new-format). Seeded by describe (intents), completed
+# by test (suite + review). One append-only history. See skills/test.md.
+spec: spec.md
+spec_sha256: 7218cf8a0337b63cc26448d918a2de43d2e24b360f89175ee205dd428a4e30e4
+domain: cli-tool
+stack: go
+module_root: .
+gates:
+  compile: "go vet ./..."
+  race: "go test -race ./e2e/..."
+  test: "go test ./e2e/..."
+derivation_notice: llm-judged
+
+intents:
+  - id: tdo-functional-001
+    description: "version prints a JSON object (name=tdo, version) on stdout, exit 0"
+    category: functional
+    tier: required
+    source_fields: [commands.version]
+    operators_used:
+      - produces: json
+      - writes_to: stdout
+      - exits_with: 0
+    interpretation_dependent: false
+  - id: tdo-functional-002
+    description: "add appends a task with the next id and prints the id on stdout, exit 0"
+    category: functional
+    tier: required
+    source_fields: [commands.add]
+    operators_used:
+      - writes_to: stdout
+      - exits_with: 0
+    interpretation_dependent: false
+  - id: tdo-functional-003
+    description: "add with no text is a usage error: exit 2, message on stderr"
+    category: functional
+    tier: required
+    source_fields: [commands.add.args, exit_codes.usage_error]
+    operators_used:
+      - exits_with: 2
+      - writes_to: stderr
+    interpretation_dependent: false
+  - id: tdo-functional-004
+    description: "list prints a JSON array of tasks on stdout (empty store -> []), exit 0"
+    category: functional
+    tier: required
+    source_fields: [commands.list]
+    operators_used:
+      - produces: json
+      - writes_to: stdout
+      - exits_with: 0
+    interpretation_dependent: false
+  - id: tdo-functional-005
+    description: "done sets the task's done flag true, exit 0"
+    category: functional
+    tier: required
+    source_fields: [commands.done]
+    operators_used:
+      - exits_with: 0
+    interpretation_dependent: false
+  - id: tdo-functional-006
+    description: "done is idempotent: running it twice leaves identical state"
+    category: functional
+    tier: required
+    source_fields: [commands.done.idempotent]
+    operators_used:
+      - is_idempotent: true
+    interpretation_dependent: false
+  - id: tdo-functional-007
+    description: "done on a missing id is not_found: exit 4, message on stderr"
+    category: functional
+    tier: required
+    source_fields: [commands.done, exit_codes.not_found]
+    operators_used:
+      - exits_with: 4
+      - writes_to: stderr
+    interpretation_dependent: false
+  - id: tdo-functional-008
+    description: "rm prompts on stderr and removes the task only on a 'y' reply from stdin, exit 0"
+    category: functional
+    tier: required
+    source_fields: [commands.rm.destructive, commands.rm.interactive]
+    operators_used:
+      - is_destructive: irreversible
+      - blocks_on: stdin
+      - exits_with: 0
+    interpretation_dependent: false
+  - id: tdo-functional-009
+    description: "rm with a non-'y' reply leaves the store unchanged, exit 0"
+    category: functional
+    tier: required
+    source_fields: [commands.rm.interactive]
+    operators_used:
+      - blocks_on: stdin
+      - exits_with: 0
+    interpretation_dependent: false
+  - id: tdo-functional-010
+    description: "rm on a missing id is not_found: exit 4"
+    category: functional
+    tier: required
+    source_fields: [commands.rm, exit_codes.not_found]
+    operators_used:
+      - exits_with: 4
+    interpretation_dependent: false
+  - id: tdo-functional-011
+    description: "ids are monotonic: a removed id is never reused by a later add"
+    category: functional
+    tier: required
+    source_fields: [patterns]
+    interpretation_dependent: false
+  - id: tdo-functional-012
+    description: "an unknown command is a usage error: exit 2, message on stderr"
+    category: functional
+    tier: required
+    source_fields: [patterns, exit_codes.usage_error]
+    operators_used:
+      - exits_with: 2
+      - writes_to: stderr
+    interpretation_dependent: false
+  - id: tdo-functional-013
+    description: "count prints the number of tasks as a JSON object {\"count\":N} on stdout (empty store -> {\"count\":0}), exit 0"
+    category: functional
+    tier: required
+    source_fields: [commands.count]
+    operators_used:
+      - produces: json
+      - writes_to: stdout
+      - exits_with: 0
+    interpretation_dependent: false
+
+non_firing_rules:
+  - { group: api, rule: api-auth, reason: "no `## api` auth declared — tdo is a local store" }
+  - { group: pagination, rule: paginated-list, reason: "commands.list.paginated: false" }
+
+security_triage:
+  - threat: "store corruption on a crash mid-write"
+    source: supplement
+    disposition: accept
+    receipt: { decision: "atomic temp+rename in spec patterns covers it", options_presented: ["accept", "mitigate_now", "defer"], chosen: "accept", rationale: "spec mandates temp-file+rename; no separate frozen test (crash injection out of scope for this trial)", decided_by: operator, date: 2026-06-13 }
+
+fidelity:
+  note: >
+    forward-build trial (spec authored, not extracted), so the
+    extraction-fidelity round-trip is not applicable; the build-to-green is the
+    behavioral evidence.
+
+suite:
+  tree: e2e
+  naming: "Test_<intent_id>_<slug>"
+  stub_baseline:
+    command: "go test ./e2e/...  (against an empty `func main(){}` stub)"
+    output: |
+      FAIL  example.com/tdo/e2e   (11/12 behavioral tests fail against the stub;
+      the build is covered by TestMain + the compile gate, not a Test_ row)
+    vacuous: []
+  freeze:
+    frozen_at: 2026-06-14
+    manifest_sha256: 7e8835194edfa90a643e9beea6cb3447080d70507e4747e2d9ee60bdf2033ca6
+    receipt: { decision: "freeze the suite", options_presented: ["approve", "revise"], chosen: "approve", rationale: "manifest reviewed; 12 intents, plain-language lines accurate", decided_by: operator, date: 2026-06-13 }
+  oracles:
+    - { file: tdo_test.go, sha256: 0d629d3ae0a6a557cc0cbfdc562e2506fe75434e7a34f0537e0db3b4d3d56c2c }
+  review:
+    verdict: ready
+    reviewed_at: 2026-06-14
+    reviewer: "workflow re-review (sonnet; evolve change)"
+    files:
+      - { file: tdo_test.go, sha256: 0d629d3ae0a6a557cc0cbfdc562e2506fe75434e7a34f0537e0db3b4d3d56c2c }
+    compile_gate:
+      command: "go vet ./..."
+      run_from: "."
+      exit_status: 0
+      output: |
+        (clean)
+    race_gate:
+      triggered_by: "not triggered"
+    intents_reviewed: 13
+    failures: []
+    flags: []
+    contamination_scan:
+      consumed: [spec.md, tests/intent-map.yaml, e2e/tdo_test.go, domains/operators.md, domains/common.md]
+      result: clean
+
+history:
+  - kind: change_event
+    summary: "added the count command"
+    date: 2026-06-14
+    intents_added: [tdo-functional-013]

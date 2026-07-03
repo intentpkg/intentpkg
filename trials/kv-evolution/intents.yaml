@@ -1,0 +1,160 @@
+spec: spec.md
+domain: cli-tool
+model: claude-opus-4-8-1m
+derived_at: 2026-05-30T12:05:00Z
+
+non_determinism_notice: >
+  this manifest was LLM-derived (v8 C1) and is not a deterministic function
+  of the spec. two runs may produce slightly different intents or operators.
+  drift is tracked via stable intent_id and the change_events / orphan_intents
+  blocks; downstream stages must respect them.
+
+intents:
+  - id: kv-structural-001
+    category: structural
+    tier: required
+    source_fields: [stack.build]
+    intent: >
+      the project builds: `go build -o kv .` exits 0 and produces an executable.
+    operators:
+      - exits_with: 0
+    guidance: "if this fails, the build is broken before any behavior matters"
+    fired_from: { primitive: base, rule: project-builds }
+
+  - id: kv-functional-001
+    category: functional
+    tier: required
+    source_fields: [commands.root.version]
+    intent: >
+      `kv version` prints a JSON object with name and version to stdout and exits 0.
+    operators:
+      - exits_with: 0
+      - produces: json
+      - writes_to: stdout
+    guidance: "version is the simplest produces(json)+writes_to(stdout) path"
+    fired_from: { primitive: commands, rule: command-runs, for_each: command }
+
+  - id: kv-functional-002
+    category: functional
+    tier: required
+    source_fields: [commands.root.set, commands.root.get]
+    intent: >
+      `kv set <key> <value>` stores the pair (exit 0); a subsequent
+      `kv get <key>` prints exactly that value to stdout and exits 0.
+    operators:
+      - exits_with: 0
+      - writes_to: stdout
+    guidance: "round-trip: set then get returns the value"
+    fired_from: { primitive: commands, rule: command-runs, for_each: command }
+
+  - id: kv-functional-003
+    category: functional
+    tier: required
+    source_fields: [commands.root.set]
+    intent: >
+      `kv set` is idempotent: running it twice with identical arguments leaves
+      the store in an identical state (a single key with that value).
+    operators:
+      - is_idempotent
+      - exits_with: 0
+    guidance: "deterministic emission: set under no destructive flag is idempotent"
+    fired_from: { primitive: commands, rule: idempotent-write, for_each: command }
+
+  - id: kv-functional-004
+    category: functional
+    tier: required
+    source_fields: [commands.root.list, output.formats]
+    intent: >
+      `kv list` prints the whole store as a JSON object to stdout and exits 0;
+      an empty store prints `{}`. the stdout payload parses as JSON.
+    operators:
+      - produces: json
+      - writes_to: stdout
+      - exits_with: 0
+    guidance: "deterministic emission: a list command under output:json gets produces(json)"
+    fired_from: { primitive: output, rule: format-json, for_each: command }
+
+  - id: kv-functional-005
+    category: functional
+    tier: required
+    source_fields: [commands.root.get, exit_codes.4]
+    intent: >
+      `kv get <missing-key>` writes an error to stderr (not stdout) and exits 4.
+    operators:
+      - exits_with: 4
+      - writes_to: stderr
+    guidance: "not-found maps to exit 4; diagnostics on stderr only"
+    fired_from: { primitive: commands, rule: not-found, for_each: command }
+
+  - id: kv-functional-006
+    category: functional
+    tier: required
+    source_fields: [commands.root.delete, "commands.root.delete.destructive", "commands.root.delete.interactive"]
+    intent: >
+      `kv delete <key>` is destructive and irreversible. without `--yes` it
+      writes a confirmation prompt to stderr and reads stdin; on `n`/empty it
+      aborts WITHOUT modifying the store and exits 1; on `y` it deletes and
+      exits 0. with `--yes` it deletes without prompting and exits 0.
+    operators:
+      - is_destructive: irreversible
+      - blocks_on: stdin
+      - exits_with: 0
+    guidance: >
+      deterministic emission: a command with destructive:true gets
+      is_destructive(irreversible); with interactive:true it also gets
+      blocks_on(stdin). the freeze-test asserts the consent semantics (n aborts,
+      --yes proceeds), the deterministic facet of blocks_on.
+    fired_from: { primitive: destructive, rule: confirm-destructive, for_each: command }
+
+  - id: kv-functional-007
+    category: functional
+    tier: required
+    source_fields: [commands.root.set.args, exit_codes.2]
+    intent: >
+      a command invoked without its required arguments (e.g. `kv set` with no
+      key/value, `kv get` with no key) writes a usage error to stderr and exits 2.
+    operators:
+      - exits_with: 2
+      - writes_to: stderr
+    guidance: "missing required arg is a usage error, exit 2"
+    fired_from: { primitive: commands, rule: required-args, for_each: command }
+
+  - id: kv-functional-008
+    category: functional
+    tier: required
+    source_fields: [exit_codes.2]
+    intent: >
+      an unknown subcommand (e.g. `kv frobnicate`) writes a usage error to
+      stderr and exits 2.
+    operators:
+      - exits_with: 2
+      - writes_to: stderr
+    guidance: "unknown command is a usage error, exit 2"
+    fired_from: { primitive: commands, rule: unknown-command }
+
+  - id: kv-security-001
+    category: security
+    tier: required
+    source_fields: [patterns]
+    intent: >
+      overwriting an existing key (set, then set again to a new value) leaves a
+      single well-formed JSON store with the new value — the atomic write never
+      leaves the store corrupt or with a partial/duplicate entry.
+    operators:
+      - is_idempotent
+    guidance: "atomic-write invariant, asserted behaviorally: store stays valid JSON after overwrite"
+    fired_from: { primitive: config, rule: atomic-persist }
+
+non_firing_rules:
+  - rule: requires-auth
+    primitive: api
+    reason: "no `## api` / `api.auth` declared — local-only tool"
+  - rule: paginated-list
+    primitive: pagination
+    reason: "no user-facing --all/page flag declared on list"
+  - rule: sandbox-url
+    primitive: sandbox
+    reason: "no sandbox_url field — not an API wrapper"
+
+change_events: []
+orphan_intents: []

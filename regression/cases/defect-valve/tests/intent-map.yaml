@@ -1,0 +1,13 @@
+# minimal new-format ledger for the defect-valve fixture. The frozen e2e test
+# carries a deliberate **string compile defect; `intentpkg repair` must admit a
+# scaffolding-only fix (compile passes after) and refuse an assertion-touching one.
+spec: spec.md
+gates:
+  compile: "go vet ./e2e/..."
+  test: "go test ./e2e/..."
+intents:
+  - id: dv-functional-001
+    description: "pick returns the value behind the pointer"
+    tier: required
+    interpretation_dependent: false
+history: []

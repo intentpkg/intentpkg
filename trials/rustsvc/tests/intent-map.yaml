@@ -1,0 +1,172 @@
+# rustsvc — the single ledger (new-format). Seeded by describe (intents), completed
+# by test (suite + review). One append-only history. See skills/test.md.
+spec: spec.md
+spec_sha256: d6708ce70bc45042e3389adf23a4549b8193a48c3e7358dea379e33ace7b3e9f
+domain: service
+stack: rust
+module_root: .
+gates:
+  compile: "cargo build --quiet"
+  race: "cargo test --quiet"
+  test: "cargo test --quiet"
+derivation_notice: llm-judged
+
+intents:
+  - id: rustsvc-functional-001
+    description: "GET /kv/<key> returns 200 with the stored value body when present, 404 when absent"
+    category: functional
+    tier: required
+    source_fields: [routes.GET./kv/{key}, status_codes.ok, status_codes.not_found]
+    operators_used:
+      - responds_with: 200
+      - responds_with: 404
+    interpretation_dependent: false
+  - id: rustsvc-functional-002
+    description: "every route requires a valid bearer token; a missing/non-Bearer/wrong credential is 401"
+    category: functional
+    tier: required
+    source_fields: [auth.scheme, auth.header, status_codes.unauthorized]
+    operators_used:
+      - requires_auth: bearer
+      - responds_with: 401
+    interpretation_dependent: false
+  - id: rustsvc-functional-003
+    description: "PUT /kv/<key> stores the body as the value: 201 on create, 200 on update"
+    category: functional
+    tier: required
+    source_fields: [routes.PUT./kv/{key}, status_codes.created, status_codes.ok]
+    operators_used:
+      - responds_with: 201
+      - responds_with: 200
+    interpretation_dependent: false
+  - id: rustsvc-functional-004
+    description: "PUT /kv/<key> is idempotent: the same PUT applied twice leaves identical store state"
+    category: functional
+    tier: required
+    source_fields: [routes.PUT./kv/{key}.idempotent]
+    operators_used:
+      - is_idempotent: true
+    interpretation_dependent: false
+  - id: rustsvc-functional-005
+    description: "DELETE /kv/<key> is destructive+irreversible: 200 with a warning:irreversible body when present, 404 when absent"
+    category: functional
+    tier: required
+    source_fields: [routes.DELETE./kv/{key}.destructive, routes.DELETE./kv/{key}.destructive_reversibility]
+    operators_used:
+      - is_destructive: irreversible
+      - responds_with: 200
+      - responds_with: 404
+    interpretation_dependent: false
+  - id: rustsvc-functional-006
+    description: "POST /batch applies the ops concurrently (one thread per op) and merges the per-op results into one 200 response"
+    category: functional
+    tier: required
+    source_fields: [routes.POST./batch, patterns]
+    operators_used:
+      - merges_responses: n_ops
+      - responds_with: 200
+    interpretation_dependent: false
+  - id: rustsvc-functional-007
+    description: "POST /batch tolerates a partial failure: one bad op yields an error-object slot while the good ops still apply, 200"
+    category: functional
+    tier: required
+    source_fields: [routes.POST./batch]
+    operators_used:
+      - tolerates_partial_failure: error_object
+      - merges_responses: n_ops
+      - responds_with: 200
+    interpretation_dependent: false
+  - id: rustsvc-functional-008
+    description: "POST /batch enforces a per-batch 1s timeout: a slow op gets a timeout placeholder while a sibling fast op still applies, the batch still responds 200 within the budget"
+    category: functional
+    tier: required
+    source_fields: [routes.POST./batch]
+    operators_used:
+      - times_out_in: 1s
+      - responds_with: 200
+    interpretation_dependent: false
+  - id: rustsvc-functional-009
+    description: "an unknown route or method is 404"
+    category: functional
+    tier: required
+    source_fields: [patterns, status_codes.not_found]
+    operators_used:
+      - responds_with: 404
+    interpretation_dependent: false
+  - id: rustsvc-functional-010
+    description: "the /batch fan-out is safe under concurrency: many threads hammering /batch lose no update and never panic (the race-gate stress test)"
+    category: functional
+    tier: required
+    source_fields: [patterns, routes.POST./batch]
+    operators_used:
+      - merges_responses: n_ops
+      - tolerates_partial_failure: error_object
+    interpretation_dependent: false
+
+non_firing_rules:
+  - { group: pagination, rule: paginated-list, reason: "no `## routes` declares a paginated list — rkvd has no list endpoint" }
+  - { group: persistence, rule: durable-store, reason: "spec: the process IS the store (in-memory); no on-disk persistence claimed" }
+
+security_triage:
+  - threat: "the bearer token leaking into a response body (e.g. an echoed error)"
+    source: spec
+    disposition: mitigate_now
+    receipt: { decision: "the suite asserts no 401 ever contains the token", options_presented: ["accept", "mitigate_now", "defer"], chosen: "mitigate_now", rationale: "rustsvc-functional-002 asserts the token never appears in a 401 body; the spec mandates the token is read from env and never reflected", decided_by: operator, date: 2026-06-21 }
+
+fidelity:
+  note: >
+    forward-build trial (spec authored, not extracted), so the
+    extraction-fidelity round-trip is not applicable; the build-to-green is the
+    behavioral evidence.
+
+suite:
+  tree: tests
+  naming: "test_<intent_id>_<slug>"
+  stub_baseline:
+    command: "cargo test --quiet  (against the LISTENING-then-501 stub src/main.rs)"
+    output: |
+      test result: FAILED. 0 passed; 10 failed; 0 ignored; 0 measured; 0 filtered out
+      (all 10 behavioral tests fail against the stub: every request gets a fixed
+      501 Not Implemented. The crate compiles and the suite RUNS — the build gate
+      is covered by `cargo build --quiet` + the harness boot(), not a Test row.)
+    vacuous: []
+  freeze:
+    frozen_at: 2026-06-21
+    manifest_sha256: edb7d5c9c98724c145cbb2dd03709198175d9a4949b0db4ee5f04c6c93d9f93b
+    receipt: { decision: "freeze the suite", options_presented: ["approve", "revise"], chosen: "approve", rationale: "manifest reviewed; 10 intents, plain-language lines accurate; first Rust service golden", decided_by: operator, date: 2026-06-21 }
+  oracles:
+    - { file: rkvd_test.rs, sha256: 95ac4810c57fb337ec9deda9f73c2bf3c6d797aaeecb3f4cb670bbad0c1e1915 }
+  review:
+    verdict: ready
+    reviewed_at: "2026-06-21"
+    reviewer: "workflow fresh-context review (sonnet; different family from the opus author)"
+    files:
+      - { file: rkvd_test.rs, sha256: 95ac4810c57fb337ec9deda9f73c2bf3c6d797aaeecb3f4cb670bbad0c1e1915 }
+    compile_gate:
+      command: "cargo build --quiet"
+      run_from: "."
+      exit_status: 0
+      output: |
+        (clean)
+    race_gate:
+      triggered_by: "rustsvc-functional-006 (merges_responses), rustsvc-functional-007 (tolerates_partial_failure), rustsvc-functional-008 (times_out_in 1s), rustsvc-functional-010 (merges_responses + tolerates_partial_failure — the concurrency stress test; THIS is the designated race-gate evidence)"
+      command: "cargo test --quiet"
+      run_from: "."
+      exit_status: 0
+      output: |
+        running 0 tests
+
+        test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+        running 10 tests
+        ..........
+        test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.00s
+    intents_reviewed: 10
+    failures: []
+    flags: []
+    contamination_scan:
+      consumed: [spec.md, tests/intent-map.yaml, tests/rkvd_test.rs, domains/_stacks/rust.md]
+      result: clean
+
+history: []

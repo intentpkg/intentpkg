@@ -1,0 +1,322 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Cross-model &amp; cross-provider matrix — intentpkg</title>
+<link rel="stylesheet" href="_assets/style.css">
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+<nav class="site-nav" aria-label="Documentation">
+  <div class="inner">
+    <a class="brand" href="index.html">intentpkg docs</a>
+    <a href="getting-started.html">Getting started</a>
+    <a href="reference.html">CLI reference</a>
+    <a href="ledger-format.html">Ledger format</a>
+    <a href="opus-vs-codex.html">Opus vs Codex</a>
+    <a aria-current="page" href="cross-model-matrix.html">Cross-model matrix</a>
+    <a href="cross-provider-audit.html">Cross-provider audit</a>
+    <a href="canary-demo.html">Canary demo</a>
+    <a href="security.html">Security</a>
+    <a href="changelog.html">Changelog</a>
+    <a href="../intentpkg.html">Design of record</a>
+  </div>
+</nav>
+<main id="main" class="wrap" tabindex="-1">
+
+<header class="doc-head">
+  <div class="kicker"><span class="dot"></span>Analysis</div>
+  <h1>Cross-model &amp; cross-provider matrix</h1>
+  <p class="lede">Anthropic (Opus × Sonnet × Haiku) and OpenAI (gpt-5.5 / gpt-5.4) each implement frozen contracts clean-room and are judged by byte-identical Opus-authored oracles — the strongest portability evidence for the intentpkg thesis.</p>
+  <div class="meta-strip">
+    <span class="tag">cross-model</span>
+    <span class="tag">cross-provider</span>
+    <span class="tag">matrix</span>
+    <span class="tag">portability</span>
+    &middot; <a href="https://github.com/intentpkg/intentpkg/blob/main/trials/XMODEL-MATRIX.md">source</a>
+  </div>
+</header>
+
+<nav class="toc" aria-label="On this page">
+  <div class="toc-label">On this page</div>
+  <ul>
+    <li><a href="#round-1">Round 1 — as-is specs</a></li>
+    <li><a href="#remedy">The remedy — harden the spec, never the oracle</a></li>
+    <li><a href="#round-2">Round 2 — hardened specs (same frozen oracles)</a></li>
+    <li><a href="#findings">Findings</a></li>
+    <li><a href="#honest-scope">Honest scope</a></li>
+    <li><a href="#cross-provider">Cross-provider — OpenAI gpt-5.5 / gpt-5.4</a></li>
+  </ul>
+</nav>
+
+<p>The kv-xmodel trial showed one cross-model cell (Sonnet builds kv, passes Opus's
+frozen oracle). This widens it to a <strong>3 models × 3 specs matrix</strong>: each model
+implements clean-room from the spec alone, then the <strong>frozen Opus oracle</strong>
+(byte-identical, the model never sees it) judges the result. It is both a
+portability test of the thesis ("intents are the product") and a head-to-head of
+how the three model families handle the system.</p>
+
+<p>Models: <strong>Opus 4.8</strong> (the spec/oracle author — its column is the baseline, not a
+test), <strong>Sonnet 4.6</strong>, <strong>Haiku 4.5</strong>. Each cell is a fresh clean-room agent given
+only <code>spec.md</code> + <code>go.mod</code>, forbidden from reading any other trial or any test;
+verified afterwards (no oracle references in any implementation's source).</p>
+
+<section id="round-1">
+<h2 id="round-1-heading">Round 1 — as-is specs</h2>
+
+<table>
+  <thead>
+    <tr>
+      <th>spec</th>
+      <th>Opus (author)</th>
+      <th>Sonnet</th>
+      <th>Haiku</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>kv (local CLI)</td>
+      <td>✓ baseline</td>
+      <td>✓ green 9/9</td>
+      <td>✓ green 9/9</td>
+    </tr>
+    <tr>
+      <td>multi (concurrent API CLI)</td>
+      <td>✓ baseline</td>
+      <td>✗ FAIL</td>
+      <td>✓ green 8/8</td>
+    </tr>
+    <tr>
+      <td>noteapi (HTTP service)</td>
+      <td>✓ baseline</td>
+      <td>✗ FAIL</td>
+      <td>✗ FAIL</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>Non-author cells: <strong>3 / 6 green</strong>. The three failures were <em>not</em> random — each
+traced to a <strong>spec ambiguity the author-model (Opus) had silently resolved in
+its own favor when it wrote the oracle</strong>, and in each case the failing model had
+flagged that exact ambiguity in its own report:</p>
+
+<ul>
+  <li><strong>multi-sonnet</strong> → <code>exit 2: flag provided but not defined: -timeout</code>. The spec
+    never said whether <code>--timeout</code> may appear <em>after</em> the subcommand. The oracle
+    calls <code>inspect --timeout 200ms &lt;id&gt;</code>. Opus and Haiku hand-scanned flags from
+    anywhere; Sonnet used Go's stdlib <code>flag</code> (flags-before-subcommand only).
+    Sonnet's report: <em>"flags … must appear before inspect … what the spec implies."</em></li>
+  <li><strong>noteapi-sonnet &amp; noteapi-haiku</strong> → <code>body is not a JSON object: unexpected end
+    of JSON input</code>. The spec said only "creates a user and responds 201" — silent
+    on the body. The oracle asserts a JSON object. Both models returned an empty
+    201. Sonnet's report, verbatim: <em>"I return 201 with no body … If the test
+    expects a JSON body, this could fail; the spec is silent on it."</em></li>
+</ul>
+</section>
+
+<section id="remedy">
+<h2 id="remedy-heading">The remedy — harden the spec, never the oracle</h2>
+
+<p>The test is the contract; the spec prose was just under-specified. Two
+clarifications were added to the <strong>canonical specs</strong> (the frozen oracles were
+left byte-identical):</p>
+
+<ol>
+  <li><strong>multi <code>## config</code>:</strong> flags may appear anywhere on the command line,
+    including after the subcommand and its positional args; an unknown flag is a
+    usage error.</li>
+  <li><strong>noteapi <code>POST /register</code>:</strong> responds 201 <em>with a JSON object body</em>; every
+    response — success or error — is a JSON object, never empty.</li>
+</ol>
+
+<p>The three failing cells were then re-run clean-room against the <strong>unchanged</strong>
+oracle.</p>
+</section>
+
+<section id="round-2">
+<h2 id="round-2-heading">Round 2 — hardened specs (same frozen oracles)</h2>
+
+<table>
+  <thead>
+    <tr>
+      <th>spec</th>
+      <th>Opus (author)</th>
+      <th>Sonnet</th>
+      <th>Haiku</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>kv</td>
+      <td>✓ baseline</td>
+      <td>✓ green</td>
+      <td>✓ green</td>
+    </tr>
+    <tr>
+      <td>multi</td>
+      <td>✓ baseline</td>
+      <td>✓ green</td>
+      <td>✓ green</td>
+    </tr>
+    <tr>
+      <td>noteapi</td>
+      <td>✓ baseline</td>
+      <td>✓ green</td>
+      <td>✓ green¹</td>
+    </tr>
+  </tbody>
+</table>
+
+<p><strong>All 6 non-author cells pass <code>go test</code></strong> — three model families converging on
+the same frozen behavioral contract across three domains, from independently
+written code. That is the strongest portability evidence for the thesis so far.</p>
+
+<div class="callout callout--warn">
+  <span class="callout-label">Note</span>
+  <p>¹ <strong>noteapi-haiku carries a latent startup bug.</strong> It passes <code>go test</code> and, in
+  isolation, <code>go test -race</code> 8/8 — but under <em>parallel port contention</em> (several
+  cells building/serving at once) it intermittently fails every test with
+  <code>connection refused</code> (observed 2/8 in one contended loop). Root cause, read
+  directly from its <code>main.go</code>: a <strong>close-then-rebind TOCTOU</strong> in the startup
+  handshake — <code>findFreePort()</code> opens a <code>:0</code> listener, records the port, then
+  <code>defer</code>-closes it; <code>main</code> prints <code>LISTENING &lt;port&gt;</code> and <em>re-binds</em> that port via
+  <code>ListenAndServe</code>. Between close and rebind the port is free, so under contention
+  the OS can reassign it and the re-bind fails → the server exits → every request
+  is refused. Opus and Sonnet avoid this by binding the listener <strong>once</strong> and
+  serving on that same listener (the port is never released). This is genuine
+  model-quality variance, surfaced only by <em>running</em> (a static gate can't see it)
+  and only <em>under load</em> — reinforcing the multi-trial finding.</p>
+</div>
+</section>
+
+<section id="findings">
+<h2 id="findings-heading">Findings</h2>
+
+<ol>
+  <li><strong>Cross-model testing is a spec-ambiguity detector.</strong> 2 of 3 specs had a
+    silent gap; the author-model's oracle baked in the author's resolution, and
+    non-author models diverged exactly at the gap. This is the thesis working as
+    designed: the contract is only as portable as the spec is precise, and a
+    second model is the cheapest way to <em>find</em> where it isn't. Notably the models
+    self-reported the ambiguities — the signal was there before the test ran.</li>
+  <li><strong>Once specs are precise, the contract is portable across model families.</strong>
+    6/6 green over kv/multi/noteapi after two one-line spec clarifications. Code
+    differs widely (single-file vs multi-file; stdlib <code>flag</code> vs hand-scanned;
+    different token/ID schemes) — the <em>intent</em> is what carried.</li>
+  <li><strong>Model-quality variance is real and shows up at the edges.</strong> Haiku matched
+    on every functional contract but shipped a concurrency-fragile startup
+    (close-then-rebind) the larger models didn't. The system caught it — but only
+    because the harness runs the real binary under load, not because any static
+    check flagged it.</li>
+</ol>
+</section>
+
+<section id="honest-scope">
+<h2 id="honest-scope-heading">Honest scope</h2>
+
+<p>Same provider family (Anthropic) for all three models — this is cross-<em>model</em>,
+not cross-<em>provider</em>. Three small specs, one oracle author (Opus). The spec
+hardening was done by Opus after seeing the failures; an independent author would
+strengthen the result. The noteapi-haiku startup bug is intermittent and
+load-dependent, not a clean reproducible fail — reported as observed. (The
+cross-provider section below extends past the single-family bound.)</p>
+</section>
+
+<section id="cross-provider">
+<h2 id="cross-provider-heading">Cross-provider — OpenAI gpt-5.5 / gpt-5.4 (closing the shared-blind-spot caveat)</h2>
+
+<p>The matrix above is cross-<em>model</em> but one provider family, so a shared-provider
+blind spot could not be ruled out. This cell set closes that: a <strong>different
+provider entirely</strong> — OpenAI, via <code>codex-cli</code> — implements clean-room and is
+judged by the <strong>byte-identical frozen Opus oracle</strong>, same protocol as above.</p>
+
+<p>Method (per cell): the model is given only the <code>intentpkg bundle --role build</code>
+output (spec + <code>INVARIANTS</code> + domain rules + Go stack conventions — <strong>no tests</strong>),
+isolated in its own directory under a <code>workspace-write</code> sandbox it cannot escape;
+its implementation is then judged by the unchanged frozen oracle. Clean-room is
+<strong>audited from the agent's own event log</strong>, not asserted: the oracle's
+intent-coded test names (<code>Test_kv_functional_001_…</code>, unguessable) appear <strong>zero</strong>
+times, and there are <strong>zero</strong> references to the oracle file, the trial source
+directories, or the intentpkg repo, in any of the four cells (committed per-cell
+numbers: <code>XPROV-AUDIT.md</code>).</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>spec</th>
+      <th>Opus (author)</th>
+      <th>GPT-5.5</th>
+      <th>GPT-5.4</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>kv (local CLI)</td>
+      <td>✓ baseline</td>
+      <td>✓ green 9/9</td>
+      <td>✓ green 9/9</td>
+    </tr>
+    <tr>
+      <td>tdo (task CLI, single-ledger)</td>
+      <td>✓ baseline</td>
+      <td>✓ green 12/12</td>
+      <td>✓ green 12/12</td>
+    </tr>
+  </tbody>
+</table>
+
+<div class="callout callout--ok">
+  <span class="callout-label">Result</span>
+  <p><strong>4 / 4 cross-provider cells pass</strong> — two OpenAI model versions × two trials (one
+  legacy-format, one new single-ledger), each an independent clean-room
+  implementation passing an Anthropic-authored frozen oracle byte-for-byte. The
+  cells are committed (<code>trials/kv-gpt-5.5</code>, <code>kv-gpt-5.4</code>, <code>tdo-gpt-5.5</code>,
+  <code>tdo-gpt-5.4</code>), run on every <code>regression/run.sh</code> (the <code>XPROV</code> block), and their
+  oracles are pinned in <code>regression/oracles.sha1</code>.</p>
+</div>
+
+<section id="cross-provider-non-go">
+<h3 id="cross-provider-non-go-heading">Cross-provider, non-Go (2026-06-21)</h3>
+
+<p>The cross-provider cells now extend past Go cli-tools. OpenAI <code>gpt-5.5</code>
+clean-room-implements four non-Go contracts — the Rust cli (<code>rkv</code>), the Rust
+<strong>service</strong> (<code>rkvd</code>, concurrent <code>/batch</code> race gate — the first cross-provider
+<code>service</code> cell), Python (<code>pykv</code>), and Ruby (<code>rbkv</code>) — each from the <code>--role build</code>
+bundle (now including the language <strong>stack adapter</strong>, no tests) and passes the
+byte-identical frozen Opus oracle. Committed as <code>trials/{rustcli,rustsvc,pycli,
+rubycli}-gpt-5.5</code>, run as the <code>pxprov:*</code> suite cells, oracles pinned, clean-room
+audited (oracle-canary 0; <code>XPROV-AUDIT.md</code>).</p>
+
+<p>This set was generated as a controlled <strong>Opus-vs-Codex</strong> comparison: both
+providers implemented all four contracts clean-room and both pass the frozen
+oracles (8/8). The decisions+implementation analysis — including the recurring
+"Opus defensive about the environment, Codex defensive about the caller" pattern
+and a latent bug found on <strong>each</strong> side in the untested space — is in
+<a href="opus-vs-codex.html"><code>trials/OPUS-VS-CODEX.md</code></a>. It is the cross-model-as-ambiguity-detector finding,
+now across providers.</p>
+</section>
+
+<section id="cross-provider-honest-scope">
+<h3 id="cross-provider-honest-scope-heading">Honest scope (cross-provider)</h3>
+
+<p>One non-Anthropic provider (OpenAI), two GPT versions, two trials — both
+<code>cli-tool</code>; <code>service</code> and <code>mcp-server</code> cross-provider cells are not yet run. The
+specs were still authored and hardened by Opus (the same disclosed author/oracle
+conflict as the Anthropic matrix); a genuinely independent spec author would
+strengthen it further. One clean-room run per cell (model derivation is
+non-deterministic, as for the Anthropic cells). What it removes: the "all
+cross-model evidence is one provider family" caveat — a second provider family
+now reaches the same frozen contracts from the spec alone. Recorded 2026-06-16,
+<code>codex-cli 0.139.0</code>, reasoning effort xhigh.</p>
+</section>
+
+</section>
+
+</main>
+<footer class="site-footer">
+  <p>intentpkg documentation &middot; the reading version of the repo sources &middot; <a href="index.html">docs home</a> &middot; <a href="../intentpkg.html">design of record</a></p>
+</footer>
+</body>
+</html>

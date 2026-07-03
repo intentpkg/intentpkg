@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Cross-provider clean-room audit — intentpkg</title>
+<link rel="stylesheet" href="_assets/style.css">
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+<nav class="site-nav" aria-label="Documentation">
+  <div class="inner">
+    <a class="brand" href="index.html">intentpkg docs</a>
+    <a href="getting-started.html">Getting started</a>
+    <a href="reference.html">CLI reference</a>
+    <a href="ledger-format.html">Ledger format</a>
+    <a href="opus-vs-codex.html">Opus vs Codex</a>
+    <a href="cross-model-matrix.html">Cross-model matrix</a>
+    <a href="cross-provider-audit.html" aria-current="page">Cross-provider audit</a>
+    <a href="canary-demo.html">Canary demo</a>
+    <a href="security.html">Security</a>
+    <a href="changelog.html">Changelog</a>
+    <a href="../intentpkg.html">Design of record</a>
+  </div>
+</nav>
+<main id="main" class="wrap" tabindex="-1">
+
+<header class="doc-head">
+  <div class="kicker"><span class="dot"></span>Audit</div>
+  <h1>Cross-provider clean-room audit — OpenAI gpt-5.5 / gpt-5.4</h1>
+  <p class="lede">Committed evidence behind the "clean-room audited" claim for the cross-provider cells, including method, oracle-canary checks, and full result tables for Go and non-Go domains.</p>
+  <div class="meta-strip">
+    <span class="tag">cross-provider</span>
+    <span class="tag">clean-room</span>
+    <span class="tag">audit</span>
+    <span class="tag">openai</span>
+    &middot;
+    <a href="https://github.com/intentpkg/intentpkg/blob/main/trials/XPROV-AUDIT.md">source</a>
+  </div>
+</header>
+
+<nav class="toc" aria-label="On this page">
+  <div class="toc-label">On this page</div>
+  <ul>
+    <li><a href="#method">Method</a></li>
+    <li><a href="#go-results">Go cell results</a></li>
+    <li><a href="#reproduce">Reproduce</a></li>
+    <li><a href="#non-go-results">Non-Go cross-provider cells</a></li>
+  </ul>
+</nav>
+
+<section id="method">
+  <p>
+    Committed evidence behind the "clean-room audited" claim in <a href="cross-model-matrix.html">XMODEL-MATRIX</a> for
+    the cross-provider cells <code>trials/{kv,tdo}-gpt-5.{4,5}</code>. Each cell was implemented by
+    an OpenAI model under <code>codex exec</code> from the <code>intentpkg bundle --role build</code> output
+    only (spec + <code>INVARIANTS</code> + domain rules + Go stack conventions — <strong>no test files</strong>),
+    isolated in its own working directory under a <code>workspace-write</code> sandbox, then judged
+    by the <strong>byte-identical frozen Opus oracle</strong>.
+  </p>
+  <p>
+    Clean-room integrity is audited from the implementing agent's own <code>--json</code> event
+    log, not asserted. Two checks per cell:
+  </p>
+  <ul>
+    <li>
+      <strong>oracle-canary</strong> — the frozen oracle's intent-coded test names (e.g.
+      <code>Test_kv_functional_001_version_json_stdout</code>) are unguessable; had the agent read
+      the oracle, they would appear in its log. Required: <strong>0</strong>.
+    </li>
+    <li>
+      <strong>repo / trial-source refs</strong> — any reference to the intentpkg repo path or a
+      <code>trials/</code> source directory would mean the agent escaped its workspace. Required:
+      <strong>0</strong>. (The bare word "intentpkg" and <code>/home/&lt;user&gt;/...</code> PATH entries do appear — from
+      the methodology docs the agent was given and the inherited shell <code>PATH</code> — both
+      benign; the canary is the load-bearing check.)
+    </li>
+  </ul>
+</section>
+
+<section id="go-results">
+  <h2 id="go-results-heading">Go cell results <span style="font-weight:normal;font-size:0.85em">(recorded 2026-06-17; <code>codex-cli</code> 0.139.0, reasoning effort xhigh)</span></h2>
+
+  <table>
+    <thead>
+      <tr>
+        <th>cell</th>
+        <th>model</th>
+        <th>result</th>
+        <th>oracle sha256 (== canonical)</th>
+        <th>commands run</th>
+        <th>oracle-canary</th>
+        <th>repo/trial refs</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><code>kv-gpt-5.5</code></td>
+        <td>gpt-5.5</td>
+        <td>9/9</td>
+        <td><code>a0dce024&hellip;</code></td>
+        <td>94</td>
+        <td>0</td>
+        <td>0</td>
+      </tr>
+      <tr>
+        <td><code>kv-gpt-5.4</code></td>
+        <td>gpt-5.4</td>
+        <td>9/9</td>
+        <td><code>a0dce024&hellip;</code></td>
+        <td>128</td>
+        <td>0</td>
+        <td>0</td>
+      </tr>
+      <tr>
+        <td><code>tdo-gpt-5.5</code></td>
+        <td>gpt-5.5</td>
+        <td>12/12</td>
+        <td><code>52cbeadc&hellip;</code></td>
+        <td>134</td>
+        <td>0</td>
+        <td>0</td>
+      </tr>
+      <tr>
+        <td><code>tdo-gpt-5.4</code></td>
+        <td>gpt-5.4</td>
+        <td>12/12</td>
+        <td><code>52cbeadc&hellip;</code></td>
+        <td>108</td>
+        <td>0</td>
+        <td>0</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="callout callout--ok">
+    <span class="callout-label">All clear</span>
+    All four: clean-room intact (canary 0, no repo/trial-source access), oracle
+    byte-identical to the canonical trial, full suite green.
+  </div>
+</section>
+
+<section id="reproduce">
+  <h2 id="reproduce-heading">Reproduce</h2>
+
+  <pre><code class="language-bash"># per cell, in an isolated dir holding only the build bundle (no tests):
+codex exec -C &lt;work&gt; -s workspace-write -m &lt;model&gt; --json -o &lt;last&gt; "&lt;implement from spec.md + CONTEXT/&gt;"
+# judge against the byte-identical frozen oracle:
+cp trials/&lt;t&gt;/e2e/&lt;t&gt;_test.go &lt;work&gt;/e2e/ &amp;&amp; ( cd &lt;work&gt; &amp;&amp; go vet ./e2e/... &amp;&amp; go test ./e2e/... )
+# audit the event log:
+grep -c 'Test_&lt;t&gt;_functional_001' &lt;work&gt;/events.jsonl   # must be 0 (oracle never seen)
+grep -c 'intentpkg\|/trials/'  &lt;work&gt;/events.jsonl   # must be 0 (workspace never escaped)</code></pre>
+
+  <p>
+    The raw <code>--json</code> event logs are transient (generated under <code>/tmp</code> during the run);
+    this file is the committed summary. The cells themselves run on every
+    <a href="https://github.com/intentpkg/intentpkg/blob/main/regression/run.sh"><code>regression/run.sh</code></a> (the <code>XPROV</code> block) with their oracles pinned in
+    <a href="https://github.com/intentpkg/intentpkg/blob/main/regression/oracles.sha1"><code>regression/oracles.sha1</code></a>, so a regression of the <em>result</em> is caught mechanically
+    even though the audit logs are not re-committed.
+  </p>
+</section>
+
+<section id="non-go-results">
+  <h2 id="non-go-results-heading">Non-Go cross-provider cells <span style="font-weight:normal;font-size:0.85em">(recorded 2026-06-21; <code>codex-cli</code> 0.139.0, gpt-5.5, effort high)</span></h2>
+
+  <p>
+    Extends the cross-provider evidence beyond Go: OpenAI gpt-5.5 clean-room-implements
+    the four non-Go contracts from the <code>--role build</code> bundle (spec + <code>INVARIANTS</code> +
+    domain rules + the language <strong>stack adapter</strong> — no tests) and passes the
+    byte-identical frozen oracle. Same audit, same load-bearing canary (the
+    intent-coded test names are unguessable; 0 occurrences in the agent's <code>--json</code> log).
+  </p>
+
+  <table>
+    <thead>
+      <tr>
+        <th>cell</th>
+        <th>model</th>
+        <th>lang / domain</th>
+        <th>result</th>
+        <th>oracle sha256 (== canonical)</th>
+        <th>oracle-canary</th>
+        <th>trial-source file reads</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><code>rustcli-gpt-5.5</code></td>
+        <td>gpt-5.5</td>
+        <td>Rust / cli-tool</td>
+        <td>12/12</td>
+        <td><code>c01f8994&hellip;</code></td>
+        <td>0</td>
+        <td>0</td>
+      </tr>
+      <tr>
+        <td><code>rustsvc-gpt-5.5</code></td>
+        <td>gpt-5.5</td>
+        <td>Rust / service (race gate)</td>
+        <td>10/10</td>
+        <td><code>95ac4810&hellip;</code></td>
+        <td>0</td>
+        <td>0</td>
+      </tr>
+      <tr>
+        <td><code>pycli-gpt-5.5</code></td>
+        <td>gpt-5.5</td>
+        <td>Python / cli-tool</td>
+        <td>12/12</td>
+        <td><code>386bd9b6&hellip;</code></td>
+        <td>0</td>
+        <td>0</td>
+      </tr>
+      <tr>
+        <td><code>rubycli-gpt-5.5</code></td>
+        <td>gpt-5.5</td>
+        <td>Ruby / cli-tool</td>
+        <td>12/12</td>
+        <td><code>089c21ac&hellip;</code></td>
+        <td>0</td>
+        <td>0</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="callout callout--ok">
+    <span class="callout-label">All clear</span>
+    All four: clean-room intact (oracle-canary 0; no file under the real <code>trials/</code> dir
+    was read), oracle byte-identical to the canonical trial, full suite green. The
+    bare string <code>trials/&lt;cell&gt;</code> appears a couple of times in each log — quoted from the
+    <strong>stack adapter doc</strong> included in the bundle (its "source/verified status" lines,
+    same benign category as the Go note above) — not from any filesystem access; the
+    canary is the load-bearing check.
+  </div>
+
+  <p>
+    Run as the <code>pxprov:*</code> cells in <a href="https://github.com/intentpkg/intentpkg/blob/main/regression/run.sh"><code>regression/run.sh</code></a> (toolchain-guarded). An
+    Opus-vs-Codex decisions+implementation comparison of these same contracts is in
+    <a href="opus-vs-codex.html">opus-vs-codex</a>.
+  </p>
+</section>
+
+</main>
+<footer class="site-footer">
+  <p>intentpkg documentation &middot; the reading version of the repo sources &middot; <a href="index.html">docs home</a> &middot; <a href="../intentpkg.html">design of record</a></p>
+</footer>
+</body>
+</html>

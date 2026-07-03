@@ -1,0 +1,34 @@
+# ratchet-PASS fixture: spec.md is drifted from the recorded spec_sha256, but a
+# change_event AUTHORIZES the new content by recording the drifted spec's hash,
+# so `intentpkg check` PASSES (the ratchet's exact-hash allow branch).
+# Complements ledger-newformat, which proves drift WITHOUT a change_event FAILS.
+spec: spec.md
+spec_sha256: 32eb0838d87ed6fb1ba6377c26374dd5d76d7cd0ee6230f9962e9a725eefc46b
+domain: cli-tool
+stack: go
+module_root: .
+gates:
+  compile: "go vet ./..."
+  race: "go test -race ./..."
+  test: "go test ./e2e/..."
+derivation_notice: >
+  intent derivation is LLM judgment; drift is auditable via stable ids, not eliminated.
+intents:
+  - id: nf-functional-001
+    description: "does the thing"
+    category: functional
+    tier: required
+    source_fields: [commands.nf]
+    operators_used:
+      - exits_with: 0
+    interpretation_dependent: false
+suite:
+  tree: e2e
+  naming: "Test_<intent_id>_<slug>"
+  oracles:
+    - {file: nf_test.go, sha256: 0132490ed69b80a67bf05508125e386af3c6cb21c4bd0b11144d145ac2d7008b}
+history:
+  - kind: change_event
+    summary: "extended the behavior; spec.md drifted from spec_sha256 (fixture)"
+    spec_sha256: 319bdff9644a80bcde100e435754cd459ed93ee9054d21ac9f7dce879d9ce110
+    date: 2026-06-14

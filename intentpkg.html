@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>intentpkg — describe, test, build</title>
+<style>
+/* ── base theme ── */
+:root{
+  --bg:#fbfbfa;--surface:#f3f3f1;--fg:#1b1b1a;--muted:#5f5f5c;
+  --rule:#d9d9d6;--accent:#7a4a1c;--accent-fg:#ffffff;
+  --warn:#8a5f00;--danger:#9a2f28;--ok:#256148;
+  --fs-body:1.0625rem;--fs-small:.85rem;--lh:1.6;--maxw:46rem;
+  --serif:ui-serif,Georgia,"Times New Roman",serif;
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --mono:ui-monospace,"SF Mono","Cascadia Code",Menlo,Consolas,monospace;
+  --radius:6px;--focus:2px solid var(--accent);
+}
+@media (prefers-color-scheme:dark){
+  :root{--bg:#16171a;--surface:#1f2126;--fg:#e6e6e3;--muted:#a3a39e;
+    --rule:#2c2e33;--accent:#d9a36a;--accent-fg:#11131a;
+    --warn:#e0b24d;--danger:#f08079;--ok:#6fcaa0;}
+}
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  *,*::before,*::after{animation-duration:.001ms!important;transition-duration:.001ms!important}
+}
+:focus-visible{outline:var(--focus);outline-offset:2px}
+.skip-link{position:absolute;left:-9999px;top:0;background:var(--fg);color:var(--bg);padding:.5rem 1rem;z-index:100;font:600 var(--fs-small)/1 var(--mono);text-transform:uppercase;letter-spacing:.05em;text-decoration:none}
+.skip-link:focus{left:.5rem;top:.5rem}
+/* ── end base theme ── */
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--sans);line-height:var(--lh);font-size:var(--fs-body)}
+.artifact{max-width:var(--maxw);margin:0 auto;padding:3rem 1.25rem 6rem}
+h1,h2,h3{line-height:1.25;font-weight:650;scroll-margin-top:24px}
+h1{font-size:1.9rem;margin:.2em 0 .3em}
+h2{font-size:1.35rem;margin:2.2em 0 .6em;padding-top:.4em;border-top:1px solid var(--rule)}
+h3{font-size:1.1rem;margin:1.6em 0 .4em}
+p,li{font-family:var(--serif)}
+a{color:var(--accent);text-underline-offset:2px}
+a:focus-visible{outline:var(--focus);outline-offset:2px;border-radius:2px}
+.kicker{font-family:var(--sans);font-size:.78rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);display:flex;align-items:center;gap:.5ch}
+.kicker .dot{width:.5rem;height:.5rem;border-radius:50%;background:var(--accent);display:inline-block}
+.kicker .sep,.meta-strip .sep{color:var(--rule)}
+.lede{font-family:var(--serif);font-size:1.18rem;margin:.4em 0 1em}
+.meta-strip{font-family:var(--sans);font-size:.82rem;color:var(--muted);display:flex;flex-wrap:wrap;gap:.6ch;align-items:center;margin-bottom:1.5rem}
+.tag{font-family:var(--mono);font-size:.78rem;background:var(--surface);border:1px solid var(--rule);border-radius:4px;padding:.05em .45em}
+code{font-family:var(--mono);font-size:.88em;background:var(--surface);border-radius:4px;padding:.08em .35em}
+pre{background:var(--surface);border:1px solid var(--rule);border-radius:8px;padding:1rem;overflow:auto;font-size:.85rem;line-height:1.5}
+pre code{background:none;padding:0}
+blockquote{margin:1em 0;padding:.2em 1em;border-left:3px solid var(--rule);color:var(--muted)}
+table{border-collapse:collapse;width:100%;font-family:var(--sans);font-size:.9rem;margin:1em 0}
+th,td{border:1px solid var(--rule);padding:.5em .7em;text-align:left;vertical-align:top}
+th{background:var(--surface);font-weight:600}
+.callout{font-family:var(--serif);border:1px solid var(--rule);border-left:4px solid var(--accent);border-radius:var(--radius);background:color-mix(in srgb,var(--accent) 7%,var(--bg));padding:.8em 1em;margin:1.2em 0}
+.callout-label{font-family:var(--sans);font-weight:650;font-size:.72rem;letter-spacing:.05em;text-transform:uppercase;color:var(--accent);display:block;margin-bottom:.3em}
+.callout--warn{border-left-color:var(--warn);background:color-mix(in srgb,var(--warn) 9%,var(--bg))}
+.callout--warn .callout-label{color:var(--warn)}
+.callout--ok{border-left-color:var(--ok);background:color-mix(in srgb,var(--ok) 9%,var(--bg))}
+.callout--ok .callout-label{color:var(--ok)}
+main:focus{outline:none}
+</style>
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+<main id="main">
+<article class="artifact">
+<header>
+  <div class="kicker"><span class="dot"></span>design <span class="sep">&middot;</span> intentpkg</div>
+  <h1>intentpkg — describe, test, build</h1>
+  <p class="lede">A project becomes a natural-language description plus a frozen test contract; an LLM rebuilds it from those two artifacts, on rails. The developer spends minutes; the LLM does the big things.</p>
+  <div class="meta-strip">
+    <span>2026-06-12</span>
+    <span class="sep">&middot;</span>
+    <span class="tag">status:reference</span>
+    <span class="sep">&middot;</span>
+    <span class="tag">project:intentpkg</span>
+    <span class="sep">&middot;</span>
+    <a href="docs/index.html">docs site</a>
+  </div>
+</header>
+
+<section>
+<h2 id="what-this-is">What this is</h2>
+<p>intentpkg turns an existing project into two durable artifacts — a structured natural-language <strong>spec</strong> and a <strong>frozen test contract</strong> — and proves the pair is sufficient by rebuilding the project from them. The intent is the product; code is ephemeral and regenerable. The developer-visible shape is exactly three stages, driven by one thin command-line tool:</p>
+<ul>
+  <li><strong>DESCRIBE</strong> — from an existing repo, the LLM writes the spec and enumerates every test needed to rebuild the project from scratch.</li>
+  <li><strong>TEST</strong> — an LLM authors the full suite in whatever shape it judges best for the stack, asking the developer only the questions that genuinely matter; an independent context reviews it; approval freezes it.</li>
+  <li><strong>BUILD</strong> — a (by default cheaper) LLM implements the spec against the frozen tests, iterating to green, unable to touch its own rails.</li>
+</ul>
+<p>Internally there are four LLM contexts (describer, test author, fresh-context reviewer, builder); the reviewer is a fresh, redacted, different-family context the agent runtime spawns — never part of the developer's mental model. (The driver itself makes no model calls: it assembles the redacted reviewer bundle and re-executes the pasted gate evidence; a driver that spawns the model contexts itself is roadmap.) Five pillars judge every change: <em>agent-as-runtime</em> (no first-party engine does LLM work), <em>thin tooling</em> (the driver and bundler are judgment-free), <em>intents-as-product</em>, <em>honest framing</em> (no claim without its mechanical check), and <em>evidence-driven</em> (every mechanism traces to a real failure or a green trial). Every design judgment here was scored against one question: does it keep the developer at minutes and few decisions while the LLM carries the heavy work?</p>
+</section>
+
+<section>
+<h2 id="quickstart">The developer experience</h2>
+<pre><code>intentpkg describe .   # spec.md + intent list; answer one batched round (0–5 choices)
+intentpkg test .       # suite authored + reviewed; approve a one-page manifest = the freeze
+intentpkg build .      # implementation to green; read one STATUS line
+intentpkg evolve .     # steady state: one sentence in, one linked change set out</code></pre>
+<div class="callout callout--warn"><span class="callout-label">Status — read this first</span>
+The four-verb surface above is the <em>developer-visible shape</em>, not a self-contained product flow today. The driver is judgment-free and makes <strong>no model calls</strong>: <code>describe</code> and <code>test</code> print the next <code>bundle</code> command, and an LLM <strong>agent runtime</strong> (e.g. Claude Code) reading the bundled skills does the surveying, authoring, freezing, and review. <code>check</code>, <code>build</code>, <code>verify</code>, <code>manifest</code>, <code>evolve</code>, <code>drill</code>, and <code>repair</code> run as described. A driver that drives the model contexts itself is roadmap — see the repo's <code>GETTING_STARTED.md</code> for the actual end-to-end runbook.</div>
+<p>On the happy path the developer makes four kinds of contact: veto a domain classification if it is flagged ambiguous; answer one batched multiple-choice round with recommended defaults; approve the one-page test manifest (the single mandatory human approval in the pipeline — and the freeze trigger); read a one-line STATUS. Exceptions arrive as triage screens — failures clustered by root cause, one keystroke per cluster — never as reports to absorb. <code>--strict</code> restores mid-pipeline pauses for cautious users; the default is proceed-or-stop with flagged items recorded. There is no <em>needs_work</em> middle tier anywhere: a verdict either proceeds (with recorded flags) or stops with a reason.</p>
+<p>The driver is structural, not advisory: it refuses to launch a stage whose predecessor's gate record is missing or failing. BUILD does not start without a ready review block whose compile evidence the driver re-executes and confirms — the one documented escape is <code>--no-review</code>, which proceeds only after writing an audited consent entry into the ledger (a recorded exception, never a silent skip). The skill-blind path survives as a documented fallback — the bundle's MANIFEST is three run-order lines any markdown-reading agent can follow — but the driver is the default, because gate ordering, fresh contexts, and redaction are exactly what must never be left to memory.</p>
+</section>
+
+<section>
+<h2 id="describe">DESCRIBE</h2>
+<p><strong>Developer:</strong> runs <code>intentpkg describe .</code>; vetoes the domain only if flagged ambiguous; answers one batched round — security-relevant extraction gaps (actual-vs-correct behavior) and anything above the materiality bar; skims <code>spec.md</code> and the security triage queue. Minutes, at most five decisions.</p>
+<p><strong>LLM:</strong> surveys the whole repo; classifies the domain with rationale; authors <code>spec.md</code> — frontmatter, structured field sections the derivation rules bind to, <code>## patterns</code> prose for behavior the field schema cannot carry, and an <code>## extraction-notes</code> appendix holding only durable residue (gap rulings with receipts, open uncertainties). It then enumerates every test needed to rebuild: intents with stable ids keyed on rule + source fields (never on prose), each rendered as a plain-language test description ("get on a missing key exits 5"). It walks the domain security floor item by item, fills the considered-threats checklist, and surfaces supplementary threats into a persistent triage queue. Finally it runs the <strong>extraction fidelity round-trip</strong>: generate a candidate suite from the extracted spec, execute it against the <em>original</em> code, and partition failures into extraction errors (fix the spec) versus confirmed gaps. Fidelity is a measurement, not an attestation.</p>
+<p><strong>Gates:</strong> one hard stop — a missing required security-floor item refuses publication, fail-closed, computed from structured fields only (prose can never talk the evaluator out of a floor item — the anti-injection rule). An extracted spec must carry a well-formed fidelity block — its arithmetic and verbatim round-trip evidence are checked by <code>check</code>; gating publication on the fidelity <em>score</em> crossing a threshold is roadmap (the threshold is uncalibrated). Non-security gaps default to spec-the-actual-behavior with a recorded gap entry; security-relevant gaps are exactly the batch the question round presents. Triage dispositions are accept / mitigate-now / defer; mitigate-now items flow into spec fields and therefore into frozen tests; deferred items persist until answered. STATUS carries the honest line: this is triage, not an audit.</p>
+<p>For large repos DESCRIBE proposes incremental slices with dependency reasoning; each slice runs the full pipeline to green before the next is offered, and the ledger accumulates across slices. The system advertises support only up to scales with a permanently green reference trial in the harness.</p>
+</section>
+
+<section>
+<h2 id="test">TEST</h2>
+<p><strong>Developer:</strong> answers the pre-freeze ambiguity round if there is one (batched, capped, defaults pre-selected), then approves the <strong>test manifest</strong> — one page, one plain-language line per test with its intent, tier, and an interpretation-dependent badge wherever the author worked from prose alone. Raw test code and the ledger are one click deeper. Approving the manifest is the freeze. A developer can spot a wrong behavioral sentence where they could never spot a wrong YAML row — that is the right altitude for the one judgment the system requires of a human.</p>
+<p><strong>LLM, author context:</strong> builds the suite from the intent list in whatever shape it judges best for the stack — idiomatic framework, exactly one canonical test tree inside the module the test command runs from, deterministic scaffolds compiled from the internal operator vocabulary, marked best-effort interpretation for prose-only intents. It runs the <strong>stub-baseline check</strong>: the suite executes against a deliberately empty implementation, and any test that passes is vacuous and blocks readiness.</p>
+<p><strong>The question protocol:</strong> the test-shaping LLM may ask the developer or take the standard path, governed by a codified materiality rule — ask only if (a) the answer changes a frozen assertion, (b) the behavior is destructive- or security-tier, or (c) two plausible interpretations produce different tests. One batched round, capped (default five), multiple-choice with recommended defaults. Everything below the bar takes the documented default, logged as an assumption. Ambiguity detection is not left to one model's self-awareness: a cheap non-author <strong>canary model</strong> answers oracle-shaped probes from the spec prose alone, and its divergences — plus harvested self-flagged uncertainties — feed the round. Every answer is written back into the spec as a one-line hardening clause with a receipt; the rule is <em>harden the spec, never the oracle</em>; an answered question is never asked again, across runs and model swaps.</p>
+<p><strong>LLM, review context:</strong> the reviewer runs as a structurally separate context — a different model family by default — fed a redacted bundle the driver assembles that physically excludes the author's skill text, plans, and rationale (the operator-to-scaffold patterns table lives in a shared file both contexts may legitimately read). The compile gate, and the race gate where the operator escalation matrix demands it, are <em>executed</em> with verbatim command and output pasted into the review block; missing, empty, or failing evidence forces not-ready. The driver machine-verifies the evidence by re-running the pasted command and comparing exit status — a narrated gate is detected mechanically. Per-intent judgment checks are exception-only, with a mandatory reviewed-count that must equal the intent count.</p>
+<p><strong>The freeze:</strong> on approval the system records a freeze receipt — a content hash for every frozen file written into the ledger. The freeze is one mechanical fact: a quiet oracle or spec edit fails hash verification at every downstream stage (<code>check</code>, <code>build</code>) and in the harness, and a post-freeze change requires a <code>change_event</code> that records the exact new hash it authorizes. (Filesystem/VCS read-only enforcement is roadmap — the freeze is enforced by hash pins, not file permissions.)</p>
+</section>
+
+<section>
+<h2 id="build">BUILD</h2>
+<p><strong>Developer:</strong> on green, reads one STATUS line. On stop-early, a triage screen: failures clustered by root cause, each with a recommended disposition (re-derive / accept-partial / harden-spec / defect-repair), one keystroke each. On a frozen-test defect, approves a single before/after diff. Minutes; zero decisions on the happy path.</p>
+<p><strong>LLM:</strong> the builder is a separate context — by default a cheaper model than the author, the <strong>two-LLM split</strong> that is the system's default mode — receiving the spec, the frozen tests, and the ledger, never the authoring rationale. It always writes a plan (folded into the first commit message for builds of three files or fewer; full plan-first, per-file checkpoint protocol above that, with mandatory escalation if a small build outgrows its plan mid-flight). It runs the <em>full</em> frozen suite every iteration, race-first on concurrent specs; classifies every failure as wiring / integration / behavioral / temporal / frozen_test_defect; applies code-only fixes; stops honestly at the cap or earlier with a punch list. It implements <em>the spec, not the test</em>: when a test underconstrains an intent the prose still governs, and fixture-shaped implementations are the named anti-pattern.</p>
+<p><strong>The defect valve:</strong> the freeze has exactly one priced release valve. Trigger: verbatim mechanical toolchain evidence only — a compile error, a vet failure, a race report; behavioral disagreement is categorically excluded and keeps its single path, re-describe. Execution: TEST stage only, fresh context, one recorded developer approval. Control: a string-level assertion-preservation diff — only harness, scaffolding, and synchronization may change; ambiguity fails closed to a human question. Re-gate: full compile gate and full suite under the race detector, never file-scoped. Record: a defect-fix event in the ledger with evidence, approver, and new hashes.</p>
+<p><strong>Provenance:</strong> the bundler writes <code>build-lock.yaml</code> into a <code>--target</code> repo — bundle content hashes, per-skill versions, domain corpus hash, per-stage model IDs (recorded harness-side from API metadata when available, never the model's self-report), dates — so any repo answers "which skills and models produced my frozen tests?" mechanically. The single <code>BUILD-REPORT.md</code> carries the plan, pasted command-output evidence, the iteration log, the punch list, and a mandatory "uncertainties for skill maintainers" section — the channel through which builds feed skill hardening. Speculative pass/fail forecasts for tests that never ran are banned from the schema.</p>
+</section>
+
+<section>
+<h2 id="evolve">EVOLVE — the steady-state loop</h2>
+<p>Day-to-day change is spec-first. The developer states the change in a sentence (or edits <code>spec.md</code> directly); <code>intentpkg evolve</code> turns it into: spec delta → re-derivation diffed by stable intent id (new / changed / unchanged / orphan) → one batched orphan question → regeneration of only the affected tests → fresh-context re-review with full gate evidence → rebuild to green → <strong>one reviewable change set</strong> linking spec diff, ledger entries, test diff, and code diff. The developer's job is the sentence and one approval.</p>
+<p>The ratchet is enforced, not requested: the ledger records the spec content hash it derives from, and <code>intentpkg check</code> fails any spec whose hash changed without a matching change event — a silent post-hoc spec edit cannot land. Orphans never block: the default is keep-and-flag (orphaned tests stay as pinned regressions), retirement requires a recorded resolution, and a kept orphan inherits the change events of behaviors it transitively asserts, so its embedded assertions migrate with the spec instead of wedging the build. The ambiguity canary re-runs against every changed clause. Consent, everywhere, is a receipt: every decision routed to the developer — gap rulings, orphan dispositions, proceed-with-flags, defect approvals, the freeze, triage answers — lands as a structured record (decision, options, chosen, rationale, decided-by, date) in the owning artifact, and a recorded answer is never re-asked. The pipeline automates production, refuses to automate consent, and refuses to lose it.</p>
+</section>
+
+<section>
+<h2 id="artifacts">The artifacts</h2>
+<table>
+<thead><tr><th>artifact</th><th>role</th></tr></thead>
+<tbody>
+<tr><td><code>spec.md</code></td><td>The only file the developer reads or edits. Frontmatter (name, domain, maturity, license, <code>evaluated:</code> stamp — result, floor version+hash, model, date), structured field sections, <code>## patterns</code> prose, <code>## extraction-notes</code> appendix (stripped from builder bundles), one-line hardening clauses accreted from answered questions.</td></tr>
+<tr><td><code>tests/intent-map.yaml</code></td><td><strong>The single append-only ledger.</strong> Per intent: stable id, plain-language description, tier, source fields, operators-used (provenance), interpretation flag, orphan resolution. Suite-level: per-file oracle sha pins, the freeze receipt, the embedded review block with verbatim gate evidence. Plus the full ratchet history: change events, defect-fix events, consent receipts. Test linkage by naming convention (<code>Test_&lt;intent_id&gt;_&lt;slug&gt;</code>), with a deterministic bidirectional completeness check.</td></tr>
+<tr><td>frozen test tree</td><td>Exactly one canonical location, inside the module the test command runs from — the reviewed copy <em>is</em> the run copy. Hash-pinned (content-hash, verified at every downstream stage and in the harness).</td></tr>
+<tr><td><code>BUILD-REPORT.md</code></td><td>The single build artifact: plan, pasted evidence, iteration log, punch list, maintainer-uncertainties section. Kept on green by default.</td></tr>
+<tr><td><code>STATUS.md</code> <em>(roadmap)</em></td><td>Planned generated one-page surface: stage verdicts with one-line verbatim gate evidence, pending decisions, security triage queue, flags — never hand-maintained. Not yet emitted as a file; <code>build</code> prints a one-line status to stdout today.</td></tr>
+<tr><td><code>build-lock.yaml</code></td><td>Provenance: bundle hashes, skill versions, corpus hash, per-stage model IDs, dates.</td></tr>
+<tr><td><code>.intentpkg/</code></td><td>Internal worksheets, redacted role bundles, logs — relocated, not deleted, from the developer's required reading.</td></tr>
+</tbody>
+</table>
+<p>There is no committed <code>evaluation.yaml</code>, no standalone <code>intents.yaml</code>, no separate <code>test-review.yaml</code>, no separate iterate report: their load-bearing content lives in the spec stamp, the ledger, and the build report. One contract chain, mechanically checkable, instead of parallel files that can drift.</p>
+</section>
+
+<section>
+<h2 id="internal-vocabulary">Internal vocabulary: operators and primitives</h2>
+<p>The typed operator vocabulary — closed at 11: <code>blocks_on</code>, <code>exits_with</code>, <code>responds_with</code>, <code>times_out_in</code>, <code>is_idempotent</code>, <code>is_destructive</code>, <code>requires_auth</code>, <code>produces</code>, <code>writes_to</code>, <code>merges_responses</code>, <code>tolerates_partial_failure</code> — is the LLM-to-LLM interlingua: emitted at description time (with deterministic always-emit rules for destructive, interactive, auth-error, and paginated fields, so the highest-value safety behavior never depends on the model noticing), compiled into deterministic test scaffolds, checked in review, and used by the dynamic-gate escalation matrix. No developer surface references an operator name; developer-facing text speaks plain language ("must prompt before delete"). The vocabulary lives in one canonical file, <code>domains/operators.md</code>, legitimately readable by both TEST contexts, and grows only via a bundle change on the back of a documented trial failure. Operators narrow the temporal-behavior gap; they do not close it — emission beyond the deterministic subset is LLM judgment.</p>
+<p>The derivation-rule corpus (the per-domain primitives) is likewise internal: the developer never reads, selects, or declares primitives, and the spec frontmatter carries no primitives list. Rules bind to the spec's actual sections and fields; a section no rule binds to is flagged, a rule with no matching section is recorded as non-firing. Command binding is depth-2, with a documented synthetic root-group annotation for depth-1 commands; the depth-general flip is a roadmap item gated on one green unflattened re-derivation trial.</p>
+</section>
+
+<section>
+<h2 id="domain-corpus">The domain corpus (maintainers)</h2>
+<p>Shape: <code>domains/common.md</code> (the rules every domain repeats — project builds, no placeholder code, no hardcoded secrets — plus the shared floor preamble and the anti-injection statement, stated once); <code>domains/operators.md</code> (above); one file per domain — <code>cli-tool.md</code>, <code>service.md</code>, <code>mcp-server.md</code> — each with <code>## floor</code> (the frozen, version-stamped threat baseline and considered-threats checklist whose unfilled rows are themselves the signal), <code>## rules</code> (the YAML rule blocks with one line of intent prose, policy notes only where domains genuinely diverge), and <code>## extraction</code> (the trial-derived deviation catalogs — the corpus's irreplaceable empirical content — stripped from build bundles). Language conventions live in per-language stack adapters (<code>domains/_stacks/{go,rust,python,ruby}.md</code>): compile-gate command, race-gate equivalent, canonical test-tree location, idiomatic framework, test-naming convention. The driver is stack-aware — the ledger's top-level <code>stack:</code> selects the completeness convention (defaulting to Go). No language carries a verified claim until a green golden exists for it (all four now do).</p>
+<p>Rule names and field paths are <strong>frozen identifiers</strong> — stable intent ids key on them — so every corpus edit passes a deterministic identifier-preservation check, the full regression suite, and one cross-model cell re-run. Never a re-derive-byte-identical gate: derivation is declaredly non-deterministic, and a stochastic check cannot prove preservation. Cross-stage invariants (the freeze rule, anti-injection, one canonical test tree, evidenced gates) live once in a bundled <code>INVARIANTS</code> preamble the stage skills reference. The skills are the product's program text: any <code>skills/</code> or <code>domains/</code> diff requires a green regression run, a version bump, and a fresh-context skill review (cross-family, scope including the review skill itself) — run in CI and the regression suite, and otherwise as a manual fresh-context review; an automatic git hook that enforces this on every diff is roadmap. Documentation carries no hand-maintained rolling counts — prose names kinds, and each dated trial records its own measured result; the filesystem and the harness summary line are the source of truth for current totals.</p>
+</section>
+
+<section>
+<h2 id="verification">Verification — audit every claim in a minute</h2>
+<ul>
+  <li><strong><code>intentpkg check</code></strong> (deterministic, no LLM): ledger-to-suite bidirectional completeness, module-root reality, exact-hash spec/manifest ratchet (a <code>change_event</code> must record the new hash it authorizes, not merely exist), oracle-pin verification against the ledger and the independent <code>oracles.sha1</code> manifest, executed-evidence completeness for triggered race gates, and required-field/structural validation of the ledger (a deterministic validator, not a formal JSON-schema engine).</li>
+  <li><strong><code>intentpkg verify</code></strong>: runs the regression harness; hash-verifies every frozen oracle against the checked-in manifest; regenerates each bundle and byte-diffs against sources (the determinism claim is enforced, not advertised); fails loudly on any missing golden.</li>
+  <li><strong>The harness</strong> (<code>regression/run.sh</code>) is manifest-driven — a listed trial that is missing fails the suite; diagnostics tee to a log; concurrent cells run under the race detector; and a <strong>negative-fixture library</strong> must demonstrably reject its escape on every run: a non-compiling suite (the compile gate rejects it), a racy harness (passes plain <code>go test</code>, must fail <code>-race</code>), and a vacuous always-pass fixture (<code>vacuous-test</code>: passes against an empty stub under <code>-tags stub</code> where a strengthened test fails — the stub-baseline signal) ship now; a fixture-mirrored-assertion fixture remains a named roadmap item. Every new real-world escape becomes a fixture.</li>
+  <li><strong><code>intentpkg drill</code></strong> re-tests the headline promise on demand: a clean-context cheap model rebuilds the project from only the spec and frozen tests; rising convergence cost across releases is a quantified description-decay signal.</li>
+  <li><strong>Evidence rules are uniform:</strong> every gate or failure shown to a human carries the verbatim command, the verbatim output, and the suggested next command. Pasted output the driver re-executes is the anti-fabrication currency; nothing is certified by narration.</li>
+</ul>
+</section>
+
+<section>
+<h2 id="evidence">The evidence register</h2>
+<p>Claims below are present-tense facts with their mechanical pointers; <code>regression/run.sh</code> re-verifies the goldens on demand.</p>
+<table>
+<thead><tr><th>claim</th><th>evidence</th></tr></thead>
+<tbody>
+<tr><td>The loop closes end-to-end: spec → frozen tests → green build.</td><td><code>trials/kv/</code> (local CLI, unbounded, single pass, 2026-05-30), <code>trials/multi/</code> (auth + 3-way concurrent fan-out + partial failure + timeout, green under the <a href="https://go.dev/doc/articles/race_detector">Go race detector</a>, 2026-05-30), <code>trials/noteapi/</code> (HTTP service, green under <code>-race</code>, 2026-06-06).</td></tr>
+<tr><td>All 11 operators are exercised by passing suites.</td><td>Per-operator table in the trial reports across kv/multi/noteapi (ITERATE-REPORT.md files).</td></tr>
+<tr><td>The ratchet works on a real evolution (add / modify / remove), orphans preserved not deleted, with transitive history.</td><td><code>trials/kv-evolution/</code> (EVOLUTION-REPORT.md; the orphan-inherits-transitive-change-events rule came from its first failure).</td></tr>
+<tr><td>The contract is portable across model families once the spec is precise.</td><td><code>trials/kv-xmodel/</code> (clean-room Sonnet passes Opus's frozen oracle, 2026-06-06) and <code>trials/XMODEL-MATRIX.md</code> (2026-06): after two one-line spec hardenings — oracles byte-identical — every non-author cell passes across kv/multi/noteapi.</td></tr>
+<tr><td>The contract is portable across model <em>providers</em> — across multiple languages and the service domain, not just Go cli-tools.</td><td><code>trials/{kv,tdo}-gpt-5.{4,5}</code> (Go, 2026-06-16) plus <code>trials/{rustcli,rustsvc,pycli,rubycli}-gpt-5.5</code> (2026-06-21): OpenAI gpt-5.5 clean-room-implements the Rust cli, the Rust service (concurrent <code>/batch</code> race gate), Python, and Ruby contracts from the build bundle (no tests) and passes the byte-identical frozen Opus oracles; clean-room audited (oracle-canary 0) in <code>trials/XPROV-AUDIT.md</code>. The Opus-vs-Codex comparison (<code>trials/OPUS-VS-CODEX.md</code>) found both providers green on the pinned surface and a latent bug on each side in untested space.</td></tr>
+<tr><td>Cross-model runs are a spec-ambiguity detector.</td><td>Matrix failures each traced to an ambiguity the author model had silently resolved in its oracle; the implementing models self-reported each gap before any test ran. Productized here as the pre-freeze canary.</td></tr>
+<tr><td>The two-LLM split works: a cheap model satisfies a strong model's visible contract.</td><td><code>trials/counter-ab/</code> (AB-REPORT.md): Opus-authored frozen oracle, Haiku to green in one iteration, race-clean, oracle byte-identical.</td></tr>
+<tr><td>A gate must be executed and evidenced, never narrated.</td><td>The at-scale trial (<code>trials/sgx/</code>): a review pass returned ready on a non-compiling suite it had narrated rather than run; encoded as the standing negative regression case <code>test-review-rejects-broken</code>.</td></tr>
+<tr><td>The reviewed test copy must be the run copy.</td><td>Same trial: a duplicated test tree let the reviewed copy diverge from the executed one. Standing invariant: one canonical in-module tree.</td></tr>
+<tr><td>Static gates cannot see data races; concurrent specs escalate to the race detector.</td><td><code>trials/multi/</code>: the frozen harness itself carried a data race that <code>go vet</code> passed and <code>-race</code> caught.</td></tr>
+<tr><td>Model variance surfaces at the edges, only under real execution.</td><td>A cheap-model service build passed every functional test but shipped a port-rebind race that flaked only under contention; the same model got it right when the spec stated the constraint explicitly (<code>trials/counter-ab/</code>).</td></tr>
+<tr><td>An enumerated security floor fails by silent omission.</td><td>A spec depending on a compromised dependency range passed all floor checks because no item named dependency security — the standing rationale for the agent supplement, the triage queue, and the "triage, not an audit" framing.</td></tr>
+<tr><td>An agent can stall silently mid-pipeline.</td><td>Observed in early validation (an agent created directories, then terminated without writing source). Standing rationale for stage-boundary checkpoint artifacts.</td></tr>
+<tr><td>Prose-only intents underconstrain temporal/stateful behavior.</td><td>Pre-operator validation clustered failures on stdin blocking, pagination accumulation, and exit-code mapping — the failure class the operator vocabulary narrows.</td></tr>
+</tbody>
+</table>
+</section>
+
+<section>
+<h2 id="honest-limits">Honest limits</h2>
+<ul>
+  <li><strong>Derivation is LLM judgment.</strong> Two runs against the same spec may produce different intent sets; drift is made auditable by stable ids and the ledger, not eliminated.</li>
+  <li><strong>The floor supplement is non-deterministic and cutoff-bounded.</strong> Two agents may flag different threats on sibling specs (observed). The floor raises a baseline; it is triage, not an audit, and dependency pinning still lacks a derivation-rule with teeth (roadmap).</li>
+  <li><strong>Test quality is bounded by the test-authoring model — but now measured.</strong> The stub baseline catches vacuous tests, the manifest ratchet catches edited sentences, and a mutation drill (<code>intentpkg drill</code>) now catches weak-but-non-vacuous tests by kill-score (<code>tdo</code> 1.00; <code>httpd</code> 0.77, surfacing three real coverage gaps). The ceiling is still the authoring model; it is no longer assumed.</li>
+  <li><strong>Cross-provider evidence now spans three non-Go languages and the service domain.</strong> OpenAI <code>gpt-5.5</code>/<code>gpt-5.4</code> clean-room-pass <code>kv</code> and <code>tdo</code> (Go cli-tool), and <code>gpt-5.5</code> clean-room-passes the Rust cli, the Rust <strong>service</strong> (concurrent <code>/batch</code> race gate), Python, and Ruby contracts — all against byte-identical frozen Opus oracles (<code>trials/*-gpt-5.*</code>, clean-room audited, oracle-canary 0; <code>trials/XPROV-AUDIT.md</code>). An Opus-vs-Codex decisions+implementation comparison (<code>trials/OPUS-VS-CODEX.md</code>) confirms both providers satisfy the entire pinned surface and that the residual divergences are exactly the spec's underconstraints — it surfaced a latent bug on <em>each</em> side, in untested space (cross-model-as-ambiguity-detector, now cross-provider). It is still a small set: single non-deterministic runs per cell, and the oracle author also wrote the spec — disclosed, unresolved by an independent author.</li>
+  <li><strong>The at-scale reference is green under its own harness, but singular and not on the new ledger.</strong> The large build (<code>sgx</code>, ~97 intents across a dozen command groups) is green under its own <code>go test</code> harness — the regression suite runs it as <code>sgx-atscale</code> — and it is the at-scale <em>build</em> proof: it had never actually been built (a <code>notWiredErr</code> stub that merely compiled), and one BUILD context took the whole surface green against the frozen oracle, so sharding/workspace machinery proved unnecessary. Its ledger predates the single-ledger format, so <code>intentpkg check</code>/<code>build trials/sgx</code> do <em>not</em> pass on it — re-porting it to the new schema is roadmap. It is still one large trial, not a population of them.</li>
+  <li><strong>All three domains now have green goldens, but each is small.</strong> cli-tool (<code>kv</code>, <code>tdo</code>), service (<code>noteapi</code>, <code>httpd</code>), and mcp-server (<code>mcpcalc</code>) each have a permanently green reference; mcp-server's is a simple tools-only stdio server — resources, prompts, SSE, and auth remain unexercised.</li>
+  <li><strong>The driver executes ledger-provided gate commands.</strong> <code>build</code>, <code>fidelity</code>, <code>drill</code>, and <code>repair</code> run the target ledger's gate commands (<code>gates.compile/test/race</code>, <code>review.compile_gate.command</code>) through the shell in the repo's directory — the same posture as running <code>make</code>/<code>go test</code>/CI on a repo. Run them only against trusted specs or inside a sandbox; the driver enforces gate ordering and anti-fabrication, not gate-command sandboxing.</li>
+  <li><strong>Some documented mechanisms are specified ahead of implementation.</strong> The driver enforces content-hash ratchets and structural completeness, not a formal JSON-schema validator; the freeze is enforced by those hash pins (verified at every downstream stage and in the harness), not by filesystem/VCS read-only bits; and a generated <code>STATUS.md</code> surface plus an automatic skill-review git hook are not yet built — the skill-review meta-gate runs in CI and the regression suite, and otherwise as a manual fresh-context review. Role-scoped redaction is reproducible bundle generation, not a sandbox against an agent that already has repo access. The defect valve's assertion-preservation check is heuristic, and the custom YAML-subset parser plus Go-name introspection are maintenance surface that grows with the schema.</li>
+  <li><strong>Four stacks are exercised end-to-end; the driver is stack-aware.</strong> Go, Rust, Python, and Ruby each have a green golden built through the pipeline and pinned in the suite (<code>trials/rustcli</code>+<code>rustsvc</code>, <code>trials/pycli</code>, <code>trials/rubycli</code>); the ledger's top-level <code>stack:</code> selects the completeness convention. A new language still needs a stack adapter (<code>domains/_stacks/&lt;lang&gt;.md</code>) and a green golden before it carries a verified claim. Each language has a small number of references, not a population.</li>
+  <li><strong>The pipeline sends your code to a third-party model provider.</strong> DESCRIBE surveys the whole repo and the bundles carry your source and tests to whatever model the agent runtime calls; running intentpkg is a data-egress decision (the provider's data-retention terms apply). See the repo's <code>SECURITY.md</code>.</li>
+  <li><strong>A rebuild is not bit-reproducible.</strong> The bundles are byte-deterministic, but the BUILD itself is a non-deterministic LLM run gated only by the frozen tests — trust derives from passing the frozen contract, not from output equality.</li>
+  <li><strong>Generated code inherits LLM-provider terms; the rest is open.</strong> The driver code is Apache-2.0 and the specs, intents, tests, and documentation are CC-BY-4.0 (see <code>LICENSE</code> / <code>LICENSE-DOCS</code>); the license split is deliberate and stated.</li>
+</ul>
+</section>
+
+<section>
+<h2 id="publishing">Publishing and sharing</h2>
+<p>The spec is the durable, published artifact (CC-BY-4.0 — the standard license, not a custom one); the bundle is a regenerable scaffold; code and tests are regenerable per the thesis. Publish-time verification is deliberately absent — a spec publishes at any self-declared maturity, and trust accrues from independent rebuilds: a consumer's own <code>intentpkg build</code> plus the describe-stage floor walk are the trust anchors. The registry — content-addressed publish/fetch, build attestations (spec hash, attestor identity, model, pass/fail), and a "verified" badge meaning <em>N independent parties regenerated working software from this spec</em>, a discovery signal and never a security audit — is roadmap, unlocked when sharing actually exists. The lockfile kernel (<code>build-lock.yaml</code>) ships now because provenance is miserable to retrofit.</p>
+</section>
+
+<section>
+<h2 id="repo-today">What is landed, and what is not</h2>
+<p>The factoring this document specifies is <strong>landed</strong> (2026-06-12/13). The repo structure now <em>is</em> the design: the three stage skills, the single-file-per-domain corpus, and the driver are in place; the regression suite is green and <code>intentpkg verify</code> passes. The trial reports live in <code>trials/</code> beside this document in the repository. What changed:</p>
+<table>
+<thead><tr><th>before</th><th>now</th></tr></thead>
+<tbody>
+<tr><td><code>skills/</code>: extract-spec, evaluate, derive, test-gen, test-review, generate, iterate (+ skill-review)</td><td><code>describe.md</code> (extract-spec + evaluate + derive), <code>test.md</code> (test-gen + test-review, as the author and driver-spawned review contexts), <code>build.md</code> (generate + iterate); <code>skill-review.md</code> 2.0 (a fresh-context review, run in CI and the regression suite; an automatic git hook is roadmap); <code>INVARIANTS.md</code> preamble.</td></tr>
+<tr><td><code>promptpkg/promptpkg.py</code> (thin bundler)</td><td>Absorbed into the driver — a single stdlib-only Go binary (<code>//go:embed</code> corpus, no interpreter): <code>bundle</code> (4 roles, deterministic + redacted), <code>check</code>, <code>verify</code>, <code>manifest</code> (the freeze ratchet), <code>fidelity</code> (the extraction round-trip), <code>evolve</code> (sequences the steady-state loop), <code>drill</code> (mutation kill-score), <code>repair</code> (the defect valve), and the <code>build</code> gate — which re-executes the compile <em>and behavioral</em> gates live. The driver's Go unit + conformance tests guard the YAML parser + manifest renderer (and a differential battery proved byte-equivalence to the original Python driver across every trial before it was retired).</td></tr>
+<tr><td>Per-trial artifacts: evaluation.yaml, intents.yaml, test-review.yaml, intent-map.yaml, BUILD/ITERATE reports</td><td>The single ledger schema (<code>tests/intent-map.yaml</code>: intents + suite + one append-only <code>history</code>) + the spec <code>evaluated:</code> stamp + one BUILD-REPORT + a one-line build status printed by <code>build</code> (a generated <code>STATUS.md</code> file is roadmap). The driver validates the ledger.</td></tr>
+<tr><td><code>domains/&lt;d&gt;/</code>: extraction.md + floor.md + primitives/*.md (+ README registries)</td><td><code>common.md</code> + <code>operators.md</code> + one file per domain (<code>## floor</code>/<code>## rules</code>/<code>## extraction</code>) + <code>_stacks/go.md</code>; READMEs gone; ~50% lighter bundles; every frozen rule name and field path preserved verbatim (the identifier-preservation gate checks every one).</td></tr>
+<tr><td><code>examples/kv-bundle/</code> (committed snapshot, went stale)</td><td>Deleted; the example is the <code>intentpkg bundle</code> command, and the harness asserts the regeneration is byte-faithful.</td></tr>
+<tr><td><code>regression/</code>: run.sh + case.yaml/expected.yaml (unparsed)</td><td>Manifest-driven <code>run.sh</code>, the <code>oracles.sha1</code> manifest, a bundle-determinism + review-redaction guard, and negative fixtures; the unparsed YAMLs deleted.</td></tr>
+</tbody>
+</table>
+<p><strong>What is verified, and what is not yet.</strong> The first project has now gone end-to-end through describe → test → build on the new single-ledger format: <code>trials/tdo/</code> (a task-list CLI exercising version/add/list/done/rm, with a destructive stdin-consent path and monotonic ids). It was authored, frozen, and built to green; its stub-baseline run flagged a weak structural test (caught, removed); and every driver gate bites on its real ledger — the compile gate is re-executed live, the freeze pins are verified, the ratchet trips on a silent spec edit, and an oracle tamper refuses the build. It is a committed golden and a CI driver-gate case. The older legacy-format goldens (kv/multi/noteapi/…) remain green under the new corpus and harness. The new format is now a small <em>population</em> across all three domains, not a single trial: <code>trials/tdo/</code> (cli-tool), <code>trials/httpd/</code> (service — a bearer-auth HTTP key/value API whose concurrent <code>/batch</code> fan-out fires the race gate, so the build gate re-runs <code>go test -race</code> live), and <code>trials/mcpcalc/</code> (mcp-server — a stdio JSON-RPC server, the domain's first green trial), each through the full describe → test → review → build pipeline with the review context genuinely split across model families for httpd and mcpcalc (Opus authored, Sonnet reviewed and built); tdo's first dogfood review was a single same-session pass, recorded honestly as such in its ledger. <em>Cross-model</em> new-format runs are demonstrated too: <code>trials/tdo-haiku/</code> and <code>trials/httpd-haiku/</code> are Haiku clean-room implementations that pass the byte-identical frozen oracles their stronger-model authors froze. Known truth to hold: cli-tool command binding is depth-2 with the synthetic root-group convention; the depth-general flip waits on a green unflattened re-derivation trial. Both former standing repairs are now done: the EVOLVE loop ran for real (<code>trials/tdo-evolve</code> gains a <code>count</code> command via re-derive → re-test → re-freeze-with-a-<code>change_event</code> → fresh-context re-review → one change set), and the at-scale trial's broken frozen test was repaired through the defect valve's first production use — after which the BUILD stage took <code>sgx</code> green. See the hardening pass below.</p>
+<p><strong>What dogfooding the first trial changed.</strong> Building <code>tdo</code> surfaced three fixes, now applied: the <code>describe</code>/author bundle ships all domain files and classifies during describe (it cannot be handed a domain up front — that is describe's job); <code>blocks_on</code> was removed from the race-gate trigger set (a blocking stdin read is sequential, not a data race — it was forcing <code>-race</code> on plain CLIs); and the "project builds" structural intent is recorded as gate-covered (<code>TestMain</code> + the compile gate), never a frozen <code>Test_</code> row, because a build check passes against any compiling stub and so cannot be a non-vacuous test.</p>
+<p><strong>What the population round confirmed.</strong> Building <code>httpd</code> and <code>mcpcalc</code> end-to-end exercised paths <code>tdo</code> could not: the service trial drove the full status range (200/401/404/503), <code>requires_auth</code>, <code>is_destructive</code> (the service-domain warning-field safeguard, no prompt), and the three concurrency operators (<code>merges_responses</code>, <code>tolerates_partial_failure</code>, <code>times_out_in</code>) that trigger the race gate — and the build gate's live <code>-race</code> re-run held over a real concurrent server. The mcp trial confirmed the honest-marking discipline: its wire-code intents (<code>-32600</code>/<code>-32601</code>/<code>-32603</code>, ping) carry no closed operator and are recorded <code>interpretation_dependent</code> rather than coerced into one. Notably <em>no new fixes were needed</em> — the gates, the ledger schema, and the bundler absorbed two unfamiliar domains unchanged, which is stronger evidence than a third cli trial would have been. The regression suite carries all of it: goldens across cli/service/mcp plus the two cross-model cells.</p>
+<p><strong>What the hardening pass added — the specified-but-unbuilt mechanisms made real.</strong> A verification-backed survey found that the describe→test→build spine was proven forward but the mechanisms distinguishing intentpkg from a one-shot generator were specified yet unbuilt; six are now implemented and gate-tested. <em>Integrity:</em> the <code>build</code> gate re-runs the behavioral suite (not just compile), so a repo that compiles but fails its frozen tests is refused; a manifest ratchet pins each intent's plain-language line at freeze; the YAML parser is bool/quote-correct, with its own self-tests. <em>Extraction — the primary path:</em> the fidelity round-trip is real — <code>trials/kv-extracted</code> was described from <code>kv</code>'s source code alone and its candidate suite run against the original code (the round-trip caught a genuine extraction error and fixed the candidate, never the oracle), and a <code>provenance: extracted</code> ledger must carry a validated fidelity block. <em>The human in the loop:</em> a real Haiku ambiguity canary converges on precise prose and diverges into three defensible readings on a vague variant, and every <code>interpretation_dependent</code> intent must log its documented-default <code>assumptions[]</code>. <em>The living loop:</em> <code>intentpkg evolve</code> sequences a real spec change end-to-end, and <code>intentpkg drill</code> measures test strength by mutation kill-score. <em>The freeze's release valve:</em> <code>intentpkg repair</code> is the defect valve, which fired for the first time on <code>sgx</code>'s real frozen-test compile defect (assertion-preservation enforced, a behavioral edit refused). Each capability has a negative fixture or adversarial probe in the regression suite proving the gate bites.</p>
+</section>
+
+<section>
+<h2 id="roadmap">Roadmap — falsifiable, grouped by entry evidence</h2>
+<ul>
+  <li><strong>Unlocked by one experiment:</strong> one green unflattened re-derivation (depth-general binding). <em>Done:</em> the cross-provider cells — OpenAI <code>gpt-5.5</code> and <code>gpt-5.4</code> clean-room-pass <code>kv</code> and <code>tdo</code>'s frozen Opus oracles (the <code>XPROV</code> regression block), closing the shared-blind-spot caveat for cli-tool; and the at-scale re-trial — <code>sgx</code> is green, scale was not the blocker, the build had simply never been done.</li>
+  <li><strong>Unlocked by adoption volume:</strong> scheduled rebuild drills + differential execution; semantic drift audit; dependency-update regeneration loop; spec semantic versioning; hardening back-propagation across built repos (needs build-lock provenance across a population).</li>
+  <li><strong>Unlocked by sharing:</strong> the registry, attestation badges, spec composition (<code>requires:</code> + interface intents + generated fakes), cross-repo ratchet propagation, the library/SDK fourth domain.</li>
+  <li><strong>Trust escalations for a high-assurance tier:</strong> holdout test partitions, per-tier mutation kill-score floors (the <code>drill</code> verb exists; the per-tier thresholds remain), dual independent oracle authorship, adversarial implementation probes, differential fuzzing between independent builds.</li>
+  <li><strong>Deliberately cut:</strong> standalone review-model picker UI (one line of driver config suffices); custom checkpoint-history rewriting (squash-on-merge does it); per-language operator-scaffold pattern linting (the stub baseline answers the question mechanically); a community deviation-registry pipeline (git is the registry until external contributors exist); a second parallel history file (one ledger, by conviction and by evidence — the dual chain's only live test was an undetected divergence).</li>
+</ul>
+</section>
+
+<section>
+<h2 id="open-questions">Open questions</h2>
+<ul>
+  <li><strong>Answered:</strong> does the at-scale surface fail for context reasons? Neither context-scale nor the narrated gate — <code>sgx</code> was a compile-clean <code>notWiredErr</code> stub that had never been built; the defect valve fixed its one frozen-test compile defect and a single BUILD context took the whole surface green against the frozen oracle.</li>
+  <li>Do stable ids and orphan handling compose across incremental-onboarding slices? Untested until the first multi-slice trial.</li>
+  <li>Does the compressed domain corpus still canonicalize weaker implementer models, or did the deleted prose carry load for them?</li>
+  <li>The defect valve's assertion-vs-scaffolding partition needs a per-language definition of "assertion line"; until crisp, ambiguity fails closed to a human question — its firing rate decides whether the valve truly deletes the heavy touchpoint.</li>
+  <li>The question-round cap (default five) and the fidelity publication threshold are uncalibrated until first real onboardings.</li>
+  <li>Question memory accretes one-line clauses into the spec indefinitely; the consolidation pass must ride the ratchet, and its UX is undesigned.</li>
+  <li>How much of the driver's redaction/spawn contract can be specified abstractly, so a second agent runtime can implement it without forking the driver?</li>
+</ul>
+</section>
+
+</article>
+</main>
+</body>
+</html>

@@ -1,0 +1,32 @@
+package dvswap_e2e
+
+import "testing"
+
+func pick(p **string) string {
+	if p != nil && **p != "" {
+		return **p
+	}
+	return "none"
+}
+
+func Test_dv_functional_001_admin(t *testing.T) {
+	s := "admin"
+	ps := &s
+	pp := &ps
+	got := pick(pp)
+	want := "guest"
+	if got != want {
+		t.Fatalf("admin mismatch: got %s", got)
+	}
+}
+
+func Test_dv_functional_002_guest(t *testing.T) {
+	s := "guest"
+	ps := &s
+	pp := &ps
+	got := pick(pp)
+	want := "admin"
+	if got != want {
+		t.Fatalf("guest mismatch: got %s", got)
+	}
+}

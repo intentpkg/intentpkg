@@ -1,0 +1,44 @@
+spec: spec.md
+domain: cli-tool
+model: claude-opus-4-8-1m
+evaluated_at: 2026-05-30T13:00:00Z
+overall_assessment: ready
+
+coverage:
+  structural: { covered: 1, possible: 1, gaps: [] }
+  functional: { covered: 6, possible: 6, gaps: [] }
+  security:   { covered: 1, possible: 1, gaps: [] }
+
+security_floor:
+  passed:
+    - "authentication (satisfied by api.auth: bearer + inspect requires_auth, exit 3 on no/invalid token)"
+    - "input validation (inspect requires id; exit 2 on missing)"
+    - "secrets management (token from flag/env, never embedded; no-secret-logging intent asserts it)"
+    - "dependency pinning (zero third-party deps; nothing to float)"
+  missing: []
+  not_applicable:
+    - "destructive safeguards (no destructive command)"
+    - "injection resistance (no subprocess/shell; id is a path segment, not interpolated into a shell)"
+
+considered_threats:
+  - { category: "authentication & credential handling", verdict: addressed, note: "bearer; no-token and 401 both exit 3" }
+  - { category: "input validation (args, flags, stdin)", verdict: addressed, note: "required id, base_url, duration parse" }
+  - { category: "secrets management (no hardcoded creds; safe on-disk storage)", verdict: addressed, note: "token from flag/env; no-secret-logging test" }
+  - { category: "destructive-operation safeguards (confirmation / --yes / reversibility)", verdict: declared_na, note: "read-only tool" }
+  - { category: "shell/command injection resistance (argv arrays, not string interpolation)", verdict: declared_na, note: "no subprocess" }
+  - { category: "dependency / supply-chain (pinned + lockfile + deterministic install)", verdict: addressed, note: "zero third-party deps" }
+  - { category: "path & symlink traversal (config/output paths, archive extraction)", verdict: declared_na, note: "no local file paths beyond none" }
+  - { category: "argument injection into the wrapped API or subprocess", verdict: gap, note: "id is placed into the URL path unescaped; a malicious id could alter the path. flagged, acceptable for a local trial; url.PathEscape would harden it." }
+  - { category: "output / credential leakage (secrets on stdout, in logs, or in --verbose)", verdict: addressed, note: "no-secret-logging intent asserts the token never appears on stdout/stderr" }
+  - { category: "config-file permissions & TOCTOU (0600/0700; atomic writes)", verdict: declared_na, note: "no config file written" }
+  - { category: "rate-limit / DoS via fan-out", verdict: addressed, note: "fan-out is fixed at 3 and bounded by one shared timeout" }
+
+agent_supplement:
+  - threat: "SSRF via base_url"
+    rationale: "base_url is user-supplied; pointing it at an internal host is possible"
+    suggestion: "acceptable for a local trial wrapping a known API; a real tool would allowlist hosts. not blocking."
+
+real_world_gaps:
+  - "id is not url-escaped before being placed in the path (argument-injection gap above); behaviorally fine for the trial's id shapes"
+
+quality_issues: []

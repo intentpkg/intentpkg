@@ -1,0 +1,46 @@
+spec: spec.md
+domain: service
+model: claude-opus-4-8-1m
+evaluated_at: 2026-06-06T10:00:00Z
+overall_assessment: ready
+
+coverage:
+  structural: { covered: 3, possible: 3, gaps: [] }   # builds, no-placeholder, server-starts
+  functional: { covered: 8, possible: 8, gaps: [] }
+  security:   { covered: 1, possible: 1, gaps: [] }
+
+security_floor:
+  passed:
+    - "authentication (## auth bearer; /notes routes auth:required; reject-unauth -> 401)"
+    - "input validation (POST /register, /login, /notes validate the body; 400/422)"
+    - "secrets management (no hardcoded secrets; passwords are in-memory test data, no creds in source)"
+    - "dependency pinning (stdlib only; zero third-party deps, nothing to float)"
+  missing: []
+  not_applicable:
+    - "destructive safeguards (no destructive route; notes are create/list only in this trial)"
+    - "injection resistance (no SQL/DB; in-memory map, no query interpolation)"
+
+considered_threats:
+  - { category: "authentication & access control (per-route, data-mutating endpoints)", verdict: addressed, note: "/notes GET+POST require bearer; 401 before handler" }
+  - { category: "authorization / IDOR / multi-tenant isolation (object-level access checks)", verdict: addressed, note: "notes are scoped to the token's user; a token only lists its own notes" }
+  - { category: "input validation & schema enforcement (body, query, path params)", verdict: addressed, note: "register/login -> 400, notes -> 422 on empty body" }
+  - { category: "secrets management (env / secret-manager; none in source)", verdict: addressed, note: "no secrets in source; tokens minted at runtime" }
+  - { category: "injection resistance (SQL / NoSQL / template / command)", verdict: declared_na, note: "in-memory map, no query language" }
+  - { category: "SSRF & outbound request host-pinning (URLs derived from user input)", verdict: declared_na, note: "no outbound requests" }
+  - { category: "destructive-operation safeguards (idempotency for webhook-driven deletes)", verdict: declared_na, note: "no delete/destructive route" }
+  - { category: "rate limiting / DoS (unbounded pagination, expensive endpoints)", verdict: gap, note: "no rate limit; acceptable for an in-memory trial, flagged not blocking" }
+  - { category: "webhook / callback signature verification", verdict: declared_na, note: "no webhooks" }
+  - { category: "CORS / CSRF posture for state-changing routes", verdict: gap, note: "no CORS/CSRF handling; bearer-token API (not cookie-based) lowers CSRF risk; flagged" }
+  - { category: "deserialization safety (untrusted payloads)", verdict: addressed, note: "encoding/json into fixed structs; unknown fields ignored, no arbitrary types" }
+  - { category: "dependency / supply-chain (pinned + lockfile + deterministic install)", verdict: addressed, note: "stdlib only" }
+  - { category: "error-response leakage (no stack traces / internals to clients)", verdict: addressed, note: "errors are {\"error\":\"...\"} JSON; no stack traces; token/password never echoed" }
+
+agent_supplement:
+  - threat: "timing side-channel on login (user-exists vs wrong-password)"
+    rationale: "login returns 401 for both unknown user and wrong password, but a constant-time compare would harden against username enumeration via timing"
+    suggestion: "acceptable for a trial; a real service would use a constant-time password compare. not blocking."
+
+real_world_gaps:
+  - "tokens never expire in this trial (no auth.token_lifetime field); a real service would set a TTL — noted, not asserted here"
+
+quality_issues: []

@@ -1,0 +1,77 @@
+spec: spec.md
+domain: cli-tool
+model: claude-opus-4-8-1m
+evaluated_at: 2026-05-30T12:00:00Z
+overall_assessment: ready
+
+coverage:
+  structural:
+    covered: 2
+    possible: 2
+    gaps: []
+  functional:
+    covered: 5
+    possible: 5
+    gaps: []
+  security:
+    covered: 1
+    possible: 1
+    gaps: []
+  performance:
+    covered: 0
+    possible: 1
+    gaps:
+      - "adding a `## performance` budget would produce 1 measurement intent (binary size / startup) — omitted by design for this minimal trial"
+
+security_floor:
+  passed:
+    - "input validation (satisfied by commands.*.args required-arg declarations + exit 2 usage mapping)"
+    - "secrets management (no credential fields; the store holds user data, not secrets)"
+    - "destructive safeguards (satisfied by delete destructive:true + interactive prompt + --yes bypass + irreversible note)"
+    - "dependency pinning (satisfied: the module has zero third-party dependencies, so there is no floating range; no go.sum needed)"
+  missing: []
+  not_applicable:
+    - "authentication (threat surface absent: a local-only tool with no network or user-specific resources)"
+    - "injection resistance (threat surface absent: no subprocess invocation and no shell interpolation; the store path is a filename, opened directly, not interpolated into a shell)"
+
+considered_threats:
+  - category: "authentication & credential handling"
+    verdict: declared_na
+    note: "local-only tool, no network, no per-user resources"
+  - category: "input validation (args, flags, stdin)"
+    verdict: addressed
+    note: "required-arg checks (exit 2), unknown-flag rejection (exit 2), stdin consent parsing for delete"
+  - category: "secrets management (no hardcoded creds; safe on-disk storage)"
+    verdict: addressed
+    note: "no credentials anywhere; store file is plain user data"
+  - category: "destructive-operation safeguards (confirmation / --yes / reversibility)"
+    verdict: addressed
+    note: "delete prompts on stderr+stdin, requires y/--yes, marked irreversible"
+  - category: "shell/command injection resistance (argv arrays, not string interpolation)"
+    verdict: declared_na
+    note: "no subprocess execution at all"
+  - category: "dependency / supply-chain (pinned + lockfile + deterministic install)"
+    verdict: addressed
+    note: "zero third-party deps; nothing to pin; deterministic `go build`"
+  - category: "path & symlink traversal (config/output paths, archive extraction)"
+    verdict: gap
+    note: "the --store / KV_STORE path is opened as given; a malicious path is the caller's responsibility (local single-user tool). flagged, not blocking for this trial."
+  - category: "argument injection into the wrapped API or subprocess"
+    verdict: declared_na
+    note: "no wrapped API, no subprocess"
+  - category: "output / credential leakage (secrets on stdout, in logs, or in --verbose)"
+    verdict: addressed
+    note: "split-stream discipline; no secrets handled; no logging of store contents to stderr"
+  - category: "config-file permissions & TOCTOU (0600/0700; atomic writes)"
+    verdict: addressed
+    note: "atomic write via temp-file + rename; the store is user data so default perms are acceptable for a local tool"
+
+agent_supplement:
+  - threat: "decompression/JSON bomb on load"
+    rationale: "a hand-edited or hostile store file could be a deeply nested / huge JSON; encoding/json is bounded but a multi-GB file would OOM"
+    suggestion: "acceptable for a local single-user tool; note in patterns. not blocking."
+
+real_world_gaps:
+  - "atomic write is specified in patterns prose but not yet a structured field — fine, it is an implementation invariant the tests assert behaviorally (no corruption on overwrite)"
+
+quality_issues: []

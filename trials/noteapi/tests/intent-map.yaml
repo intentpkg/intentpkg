@@ -1,0 +1,81 @@
+spec: spec.md
+# one canonical in-module test tree (e2e/noteapi_test.go), run by `go test ./e2e/...`
+test_command: go test ./e2e/...
+module_root: trials/noteapi
+intents:
+  - intent_id: noteapi-structural-001
+    test_file: e2e/noteapi_test.go
+    test_name: TestMain (build gate)
+    operators_used: [exits_with]
+    interpretation_dependent: false
+    added_at: 2026-06-06T10:10:00Z
+  - intent_id: noteapi-structural-002
+    test_file: e2e/noteapi_test.go
+    test_name: TestMain (server starts + LISTENING handshake)
+    operators_used: []
+    interpretation_dependent: false
+    added_at: 2026-06-06T10:10:00Z
+  - intent_id: noteapi-functional-001
+    test_file: e2e/noteapi_test.go
+    test_name: Test_noteapi_functional_001_health
+    operators_used: [responds_with, produces, times_out_in]
+    interpretation_dependent: false
+    added_at: 2026-06-06T10:10:00Z
+  - intent_id: noteapi-functional-002
+    test_file: e2e/noteapi_test.go
+    test_name: Test_noteapi_functional_002_register_created
+    operators_used: [responds_with, produces]
+    interpretation_dependent: false
+    added_at: 2026-06-06T10:10:00Z
+  - intent_id: noteapi-functional-003
+    test_file: e2e/noteapi_test.go
+    test_name: Test_noteapi_functional_003_register_validates_body
+    operators_used: [responds_with, produces]
+    interpretation_dependent: false
+    added_at: 2026-06-06T10:10:00Z
+  - intent_id: noteapi-functional-004
+    test_file: e2e/noteapi_test.go
+    test_name: Test_noteapi_functional_004_register_duplicate_409
+    operators_used: [responds_with, is_idempotent]
+    interpretation_dependent: false
+    added_at: 2026-06-06T10:10:00Z
+  - intent_id: noteapi-functional-005
+    test_file: e2e/noteapi_test.go
+    test_name: Test_noteapi_functional_005_login_ok
+    operators_used: [responds_with, produces, requires_auth]
+    interpretation_dependent: false
+    added_at: 2026-06-06T10:10:00Z
+  - intent_id: noteapi-functional-006
+    test_file: e2e/noteapi_test.go
+    test_name: Test_noteapi_functional_006_login_rejects
+    operators_used: [responds_with, produces]
+    interpretation_dependent: false
+    added_at: 2026-06-06T10:10:00Z
+  - intent_id: noteapi-functional-007
+    test_file: e2e/noteapi_test.go
+    test_name: Test_noteapi_functional_007_notes_list_auth
+    operators_used: [requires_auth, responds_with, produces]
+    interpretation_dependent: false
+    added_at: 2026-06-06T10:10:00Z
+  - intent_id: noteapi-functional-008
+    test_file: e2e/noteapi_test.go
+    test_name: Test_noteapi_functional_008_notes_create
+    operators_used: [requires_auth, responds_with]
+    interpretation_dependent: false
+    added_at: 2026-06-06T10:10:00Z
+  - intent_id: noteapi-security-001
+    test_file: e2e/noteapi_test.go
+    test_name: Test_noteapi_security_001_no_secret_leak
+    operators_used: [produces]
+    interpretation_dependent: false
+    added_at: 2026-06-06T10:10:00Z
+  # an extra guard (unknown route -> 404) the suite asserts; not its own intent
+  # but recorded so the test inventory matches the file.
+  - intent_id: noteapi-functional-404guard
+    test_file: e2e/noteapi_test.go
+    test_name: Test_noteapi_functional_unknown_route_404
+    operators_used: [responds_with]
+    interpretation_dependent: true
+    added_at: 2026-06-06T10:10:00Z
+
+orphan_intents: []

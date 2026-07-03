@@ -1,0 +1,38 @@
+name: pages
+
+# Publishes the repository root (docs site + landing page) to GitHub Pages at
+# https://intentpkg.github.io/intentpkg/. Deploying the whole repo root (not
+# just docs/) so the docs' relative links (e.g. `../intentpkg.html` out of
+# docs/, and the docs/ tree itself) resolve unchanged under that base path.
+# `.nojekyll` at the repo root disables Jekyll processing, since Jekyll
+# otherwise ignores/breaks on underscore-prefixed directories such as
+# `docs/_assets` and `domains/_stacks`.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: '.'
+      - id: deployment
+        uses: actions/deploy-pages@v4

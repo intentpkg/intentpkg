@@ -1,0 +1,313 @@
+# kv-extracted — the single ledger (new-format), DESCRIBE/EXTRACTION path.
+# Seeded by describe from the SOURCE CODE alone (main.go, store.go); the spec
+# and these intents are an LLM-judged extraction of observed behavior, not the
+# pre-existing v7 kv artifacts. The test stage appends the suite/review/freeze
+# blocks and fills the real fidelity numbers. See skills/describe.md.
+provenance: extracted
+spec: spec.md
+spec_sha256: 159d9d6f5d20795b56b5e020180f3718d9918c553982d479ea49e977e3a495fc
+domain: cli-tool
+stack: go
+module_root: .
+gates:
+  compile: "go vet ./..."
+  race: "go test -race ./e2e/..."
+  test: "go test ./e2e/..."
+derivation_notice: llm-judged-extraction
+
+intents:
+  - id: kv-extracted-functional-001
+    description: "version prints a JSON object (name=kv, version=0.1.0) on stdout, exit 0"
+    category: functional
+    tier: required
+    source_fields: [commands.version, output.json_stream]
+    operators_used:
+      - produces: json
+      - writes_to: stdout
+      - exits_with: 0
+    interpretation_dependent: false
+
+  - id: kv-extracted-functional-002
+    description: "set <key> <value> stores the value and exits 0; setting an existing key overwrites it"
+    category: functional
+    tier: required
+    source_fields: [commands.set, commands.set.args]
+    operators_used:
+      - exits_with: 0
+    interpretation_dependent: false
+
+  - id: kv-extracted-functional-003
+    description: "set with fewer than two arguments is a usage error: exit 2, message on stderr"
+    category: functional
+    tier: required
+    source_fields: [commands.set.args, exit_codes.usage_error]
+    operators_used:
+      - exits_with: 2
+      - writes_to: stderr
+    interpretation_dependent: false
+
+  - id: kv-extracted-functional-004
+    description: "get <key> prints the stored value on stdout, exit 0"
+    category: functional
+    tier: required
+    source_fields: [commands.get, commands.get.args, output.value_stream]
+    operators_used:
+      - writes_to: stdout
+      - exits_with: 0
+    interpretation_dependent: false
+
+  - id: kv-extracted-functional-005
+    description: "get with no argument is a usage error: exit 2, message on stderr"
+    category: functional
+    tier: required
+    source_fields: [commands.get.args, exit_codes.usage_error]
+    operators_used:
+      - exits_with: 2
+      - writes_to: stderr
+    interpretation_dependent: false
+
+  - id: kv-extracted-functional-006
+    description: "get on a key that is not present is not_found: exit 4, message on stderr"
+    category: functional
+    tier: required
+    source_fields: [commands.get, exit_codes.not_found]
+    operators_used:
+      - exits_with: 4
+      - writes_to: stderr
+    interpretation_dependent: false
+
+  - id: kv-extracted-functional-007
+    description: "list prints the whole store as a JSON object on stdout (empty/missing store -> {}), exit 0"
+    category: functional
+    tier: required
+    source_fields: [commands.list, output.json_stream]
+    operators_used:
+      - produces: json
+      - writes_to: stdout
+      - exits_with: 0
+    interpretation_dependent: false
+
+  - id: kv-extracted-functional-008
+    description: "delete --yes removes the key without prompting and exits 0"
+    category: functional
+    tier: required
+    source_fields: [commands.delete, commands.delete.flags]
+    operators_used:
+      - is_destructive: irreversible
+      - exits_with: 0
+    interpretation_dependent: false
+
+  - id: kv-extracted-functional-009
+    description: "delete without --yes prompts on stderr and removes the key only on a 'y'/'yes' reply from stdin, exit 0"
+    category: functional
+    tier: required
+    source_fields: [commands.delete.destructive, commands.delete.interactive]
+    operators_used:
+      - blocks_on: stdin
+      - is_destructive: irreversible
+      - writes_to: stderr
+      - exits_with: 0
+    interpretation_dependent: false
+
+  - id: kv-extracted-functional-010
+    description: "delete with a non-'y' reply prints 'aborted' on stderr, leaves the store unchanged, exit 1"
+    category: functional
+    tier: required
+    source_fields: [commands.delete.interactive, exit_codes.aborted]
+    operators_used:
+      - blocks_on: stdin
+      - exits_with: 1
+      - writes_to: stderr
+    interpretation_dependent: false
+
+  - id: kv-extracted-functional-011
+    description: "delete with no key argument is a usage error: exit 2, message on stderr"
+    category: functional
+    tier: required
+    source_fields: [commands.delete.args, exit_codes.usage_error]
+    operators_used:
+      - exits_with: 2
+      - writes_to: stderr
+    interpretation_dependent: false
+
+  - id: kv-extracted-functional-012
+    description: "delete on a key that is not present is not_found: exit 4, message on stderr"
+    category: functional
+    tier: required
+    source_fields: [commands.delete, exit_codes.not_found]
+    operators_used:
+      - exits_with: 4
+      - writes_to: stderr
+    interpretation_dependent: false
+
+  - id: kv-extracted-functional-013
+    description: "a bare invocation with no command is a usage error: exit 2, message on stderr"
+    category: functional
+    tier: required
+    source_fields: [patterns, exit_codes.usage_error]
+    operators_used:
+      - exits_with: 2
+      - writes_to: stderr
+    interpretation_dependent: false
+
+  - id: kv-extracted-functional-014
+    description: "an unknown command is a usage error: exit 2 (not 1), message on stderr"
+    category: functional
+    tier: required
+    source_fields: [patterns, exit_codes.usage_error]
+    operators_used:
+      - exits_with: 2
+      - writes_to: stderr
+    interpretation_dependent: false
+
+  - id: kv-extracted-functional-015
+    description: "the store path resolves from --store, then KV_STORE, then ./kv-store.json; a missing store file behaves as an empty store"
+    category: functional
+    tier: required
+    source_fields: [config.store_flag, config.store_env, config.store_default]
+    interpretation_dependent: true
+    assumptions:
+      - "store path precedence: --store flag > KV_STORE env > ./kv-store.json default; a missing store file is treated as an empty store"
+
+  - id: kv-extracted-functional-016
+    description: "mutating commands (set, delete) write the store atomically (temp file in the same dir then rename) so a crash mid-write cannot corrupt it"
+    category: functional
+    tier: required
+    source_fields: [patterns]
+    interpretation_dependent: true
+    assumptions:
+      - "writes are atomic: a temp file (.kv-*.tmp) in the same dir then rename; no temp residue remains and the store stays valid JSON after each mutation"
+
+non_firing_rules:
+  - { group: api, rule: api-auth, reason: "no `## api` section — kv is a local file store, no network/credentials" }
+  - { group: api, rule: api-exit-3, reason: "no auth path; exit_codes has no `3`" }
+  - { group: api, rule: api-error-exit-2, reason: "no `## api` section — exit 2 is usage, not api-error here" }
+  - { group: sandbox, rule: sandbox-flag, reason: "no `api.sandbox_url`" }
+  - { group: pagination, rule: paginated-list, reason: "commands.list.paginated: false — no user-facing --all flag" }
+  - { group: output, rule: agent-envelope, reason: "no `output.agent_envelope` — no agent mode" }
+  - { group: config, rule: multi-project, reason: "no multi-project config subcommands (add/use/current)" }
+
+security_triage:
+  - threat: "store-file permissions are not explicitly set; the file inherits its directory's exposure (os.CreateTemp default mode, no chmod, no dir creation)"
+    source: supplement
+    disposition: accept
+    receipt:
+      decision: "accept — store holds plain key/value data, not declared secrets"
+      options_presented: ["accept", "mitigate_now", "defer"]
+      chosen: "accept"
+      rationale: "kv stores no credentials and declares none; os.CreateTemp yields 0600 on typical POSIX, and a hardening chmod is out of scope for this extraction trial. recorded so the determinism boundary is visible."
+      decided_by: operator
+      date: 2026-06-14
+  - threat: "store load/save I/O or JSON-parse failures map to exit 4, the same code as a genuinely-missing key, so a corrupt store is indistinguishable from a missing key at the exit-code level"
+    source: supplement
+    disposition: accept
+    receipt:
+      decision: "accept — observed actual behavior, spec'd as-is"
+      options_presented: ["accept", "mitigate_now", "defer"]
+      chosen: "accept"
+      rationale: "extraction records actual behavior; conflating the codes is a robustness nit, not a security floor failure. noted in extraction-notes."
+      decided_by: operator
+      date: 2026-06-14
+
+fidelity:
+  candidate_total: 16
+  passed: 16
+  confirmed_gaps: 0
+  run_at: 2026-06-14
+  evidence: |
+    $ python3 intentpkg.py fidelity trials/kv-extracted
+    fidelity round-trip: `go test ./e2e/...` (candidate suite vs the code under kv-extracted/)
+    ok  	example.com/kv-extracted/e2e	0.209s
+    fidelity round-trip exit: 0
+    # All 16 candidate tests pass against the ORIGINAL main.go/store.go.
+    # One iteration was needed: the first run failed all argv-dependent tests with
+    # `kv: unknown command "--store"` — an EXTRACTION ERROR in the test's runStore
+    # helper, which prepended `--store` BEFORE the subcommand. kv reads args[0] as
+    # the command and only then strips --store from the rest (main.go run()), so
+    # the flag must follow the subcommand. The spec was already correct (## commands
+    # states the flag is stripped from the arg list after the command); only the
+    # helper's argv ordering was fixed. No confirmed code gaps.
+
+suite:
+  tree: e2e
+  naming: "Test_<intent_id>_<slug>"   # dashes in the id map to underscores (Go)
+  stub_baseline:
+    command: "go clean -testcache && go test ./e2e/..."
+    output: |
+      --- FAIL: Test_kv_extracted_functional_001_version_json_stdout (0.00s)
+          kv_test.go:127: version is not a JSON object on stdout: unexpected end of JSON input
+      --- FAIL: Test_kv_extracted_functional_002_set_stores_and_overwrites (0.00s)
+          kv_test.go:149: list output is not a JSON object: unexpected end of JSON input
+      --- FAIL: Test_kv_extracted_functional_003_set_arity_usage_exit2 (0.00s)
+          kv_test.go:167: exit=0, want 2
+      --- FAIL: Test_kv_extracted_functional_004_get_prints_value_stdout (0.00s)
+          kv_test.go:193: get stdout="", want blue
+      --- FAIL: Test_kv_extracted_functional_005_get_arity_usage_exit2 (0.00s)
+          kv_test.go:206: exit=0, want 2
+      --- FAIL: Test_kv_extracted_functional_006_get_missing_not_found_exit4 (0.00s)
+          kv_test.go:223: exit=0, want 4
+      --- FAIL: Test_kv_extracted_functional_007_list_json_object_stdout (0.00s)
+          kv_test.go:244: empty/missing store list="", want {}
+      --- FAIL: Test_kv_extracted_functional_008_delete_yes_removes_no_prompt (0.00s)
+          kv_test.go:283: list output is not a JSON object: unexpected end of JSON input
+      --- FAIL: Test_kv_extracted_functional_009_delete_consent_yes_removes (0.00s)
+          kv_test.go:306: expected a confirmation prompt on stderr, got ""
+      --- FAIL: Test_kv_extracted_functional_010_delete_consent_no_aborts (0.00s)
+          kv_test.go:333: delete(n) exit=0, want 1 (aborted)
+      --- FAIL: Test_kv_extracted_functional_011_delete_arity_usage_exit2 (0.00s)
+          kv_test.go:361: exit=0, want 2
+      --- FAIL: Test_kv_extracted_functional_012_delete_missing_not_found_exit4 (0.00s)
+          kv_test.go:387: exit=0, want 4
+      --- FAIL: Test_kv_extracted_functional_013_no_command_usage_exit2 (0.00s)
+          kv_test.go:406: exit=0, want 2
+      --- FAIL: Test_kv_extracted_functional_014_unknown_command_usage_exit2 (0.00s)
+          kv_test.go:423: exit=0, want 2 (spec overrides the rule's exit 1)
+      --- FAIL: Test_kv_extracted_functional_015_store_path_resolution (0.00s)
+          kv_test.go:446: --store path was not written: stat .../flag.json: no such file or directory
+      --- FAIL: Test_kv_extracted_functional_016_atomic_write_no_residue (0.00s)
+          kv_test.go:502: store missing after mutations: open .../kv-store.json: no such file or directory
+      FAIL
+      FAIL	example.com/kv-extracted/e2e	0.208s
+      FAIL
+      # stub = `package main; func main(){}` with store.go removed; all 16 tests
+      # fail (exit 1). originals restored byte-for-byte after (sha256 -c: OK).
+    vacuous: []
+  freeze:
+    frozen_at: 2026-06-14
+    manifest_sha256: 3529992d9fb0dad2664d1f5e6abaa5704d7f96e22ffef88fd2f683f170987e82
+    receipt:
+      decision: "freeze the candidate suite"
+      options_presented: ["freeze", "revise then freeze"]
+      chosen: "freeze"
+      rationale: "fidelity round-trip clean (16/16 vs the original code, 0 confirmed gaps); stub baseline non-vacuous (16/16 fail against an empty stub); compile gate (go vet ./...) clean."
+      decided_by: operator
+      date: 2026-06-14
+  oracles:
+    - {file: kv_test.go, sha256: efd3115dfd0786e937fc825ac9ded74419397d580fd997ece607f0eafd1710b2}
+  review:
+    verdict: ready
+    reviewed_at: 2026-06-14
+    reviewer: "workflow fresh-context review (sonnet; extraction trial)"
+    files:
+      - file: kv_test.go
+        sha256: efd3115dfd0786e937fc825ac9ded74419397d580fd997ece607f0eafd1710b2
+    compile_gate:
+      command: "go vet ./..."
+      run_from: "."
+      exit_status: 0
+      output: "(clean)"
+    race_gate:
+      triggered_by: "none — no concurrency operators (merges_responses/tolerates_partial_failure/times_out_in absent; blocks_on(stdin) alone is not a concurrency trigger per operators.md escalation matrix); compile/static gate only required"
+    intents_reviewed: 16
+    failures: []
+    flags: []
+    contamination_scan:
+      consumed:
+        - trials/kv-extracted/spec.md
+        - trials/kv-extracted/tests/intent-map.yaml
+        - trials/kv-extracted/e2e/kv_test.go
+        - domains/operators.md
+        - domains/common.md
+      result: clean
+
+history: []

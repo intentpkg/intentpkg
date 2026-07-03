@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Opus vs Codex — cross-provider clean-room comparison</title>
+<link rel="stylesheet" href="_assets/style.css">
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+<nav class="site-nav" aria-label="Documentation">
+  <div class="inner">
+    <a class="brand" href="index.html">intentpkg docs</a>
+    <a href="getting-started.html">Getting started</a>
+    <a href="reference.html">CLI reference</a>
+    <a href="ledger-format.html">Ledger format</a>
+    <a href="opus-vs-codex.html" aria-current="page">Opus vs Codex</a>
+    <a href="cross-model-matrix.html">Cross-model matrix</a>
+    <a href="cross-provider-audit.html">Cross-provider audit</a>
+    <a href="canary-demo.html">Canary demo</a>
+    <a href="security.html">Security</a>
+    <a href="changelog.html">Changelog</a>
+    <a href="../intentpkg.html">Design of record</a>
+  </div>
+</nav>
+<main id="main" class="wrap" tabindex="-1">
+
+<header class="doc-head">
+  <div class="kicker"><span class="dot"></span>Analysis</div>
+  <h1>Opus vs Codex — cross-provider clean-room comparison</h1>
+  <p class="lede">A controlled comparison of how Anthropic Opus and OpenAI gpt-5.5 implement the same frozen intentpkg contracts across four non-Go targets, yielding 8/8 green and surfacing concrete spec underconstraints on both sides.</p>
+  <div class="meta-strip">
+    <span class="tag">cross-provider</span>
+    <span class="tag">opus</span>
+    <span class="tag">codex</span>
+    <span class="tag">comparison</span>
+    <span class="tag">intentpkg</span>
+    &middot;
+    <a href="https://github.com/intentpkg/intentpkg/blob/main/trials/OPUS-VS-CODEX.md">source</a>
+  </div>
+</header>
+
+<nav class="toc" aria-label="On this page">
+  <div class="toc-label">On this page</div>
+  <ul>
+    <li><a href="#method">Method</a></li>
+    <li><a href="#result">Result — portability holds across providers</a></li>
+    <li><a href="#character-difference">Character difference</a></li>
+    <li><a href="#recurring-decision-patterns">Recurring decision patterns</a></li>
+    <li><a href="#latent-bugs">Latent bugs found in BOTH providers</a></li>
+    <li><a href="#per-contract-verdicts">Per-contract verdicts</a></li>
+    <li><a href="#implications">What this means for intentpkg</a></li>
+  </ul>
+</nav>
+
+<p>A controlled comparison of how two model families from <strong>different providers</strong>
+implement the <em>same</em> frozen intentpkg contract, across three non-Go languages.
+Extends the cross-provider evidence beyond the Go <code>*-gpt-5.*</code> cells
+(<a href="cross-provider-audit.html">XPROV-AUDIT.md</a>) and re-confirms the thesis that <strong>cross-model runs are a
+spec-ambiguity detector</strong> — now cross-<em>provider</em>, and now finding concrete
+underconstraints (and latent bugs) in the space the frozen tests leave open.</p>
+
+<section id="method">
+  <h2 id="method-heading">Method</h2>
+  <p>For each of the four non-Go contracts, both providers implemented from the
+  <code>intentpkg bundle --role build</code> output only (spec + <code>INVARIANTS</code> + domain rules +
+  the language stack adapter — <strong>no test files</strong>), each in its own isolated
+  directory, then each implementation was judged against the <strong>byte-identical
+  frozen oracle</strong> the Anthropic author froze.</p>
+  <ul>
+    <li><strong>Opus</strong> (Anthropic, <code>claude-opus</code>) — clean-room, via the Agent runtime.</li>
+    <li><strong>Codex</strong> (OpenAI <code>gpt-5.5</code>, <code>codex-cli</code> 0.139.0, reasoning effort high) —
+      clean-room, via <code>codex exec -s workspace-write</code>. Committed as the
+      <code>trials/*-gpt-5.5</code> cross-provider cells; clean-room audited from the agent's
+      own <code>--json</code> log (oracle-canary 0 — see <a href="cross-provider-audit.html">XPROV-AUDIT.md</a>).</li>
+  </ul>
+  <p>Contracts: <code>rkv</code> (Rust cli-tool), <code>rkvd</code> (Rust service — concurrent <code>/batch</code>,
+  race gate), <code>pykv</code> (Python cli-tool), <code>rbkv</code> (Ruby cli-tool).</p>
+</section>
+
+<section id="result">
+  <h2 id="result-heading">Result — portability holds across providers</h2>
+  <div class="callout callout--ok">
+    <span class="callout-label">8/8 green</span>
+    Two providers &times; four contracts (three languages) all pass the same byte-identical frozen oracles: <code>rkv</code> 12/12, <code>rkvd</code> 10/10 (incl. the multi-threaded <code>/batch</code> race gate), <code>pykv</code> 12/12, <code>rbkv</code> 12/12. The contracts are specified tightly enough that two unrelated model families converge on byte-equivalent observable behavior across the <em>entire pinned surface</em> — including full Unicode round-trips and atomic-write durability. The oracle, not the author, is the source of truth, and it holds across the provider boundary.
+  </div>
+</section>
+
+<section id="character-difference">
+  <h2 id="character-difference-heading">Character difference</h2>
+  <blockquote>
+    <p><strong>Opus is defensive about the environment; Codex is defensive about the caller.</strong></p>
+  </blockquote>
+  <p>Opus writes the <em>teaching / defensive</em> implementation: consistently 20–40% larger
+  (491 vs 395, 826 vs 645, 251 vs 192, 205 vs 129 LOC), heavily doc-commented,
+  module/typed-exception structured, and defensive on the operational edges a
+  persistence/service tool actually hits (empty store files, missing dirs, empty
+  env vars, fail-closed auth). Codex writes the <em>compact / production-sketch</em>
+  implementation: leaner, more idiomatic-per-language (struct parsers, exception
+  hierarchies with an <code>exit_code</code> attribute, DI-injectable streams), stricter on
+  input validation (exact argument arity), thinner on comments, and more brittle on
+  degenerate-but-plausible inputs.</p>
+</section>
+
+<section id="recurring-decision-patterns">
+  <h2 id="recurring-decision-patterns-heading">Recurring decision patterns</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>Aspect</th>
+        <th>Opus</th>
+        <th>Codex</th>
+        <th>Tested?</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>Core data model + JSON policy</td>
+        <td>sorted map, hand-rolled JSON, full Unicode</td>
+        <td>identical bytes where pinned</td>
+        <td>yes — both pass</td>
+      </tr>
+      <tr>
+        <td>Atomic write</td>
+        <td>temp-in-dir + fsync + rename + cleanup</td>
+        <td>same (with <code>create_new</code> temp)</td>
+        <td>yes — both pass</td>
+      </tr>
+      <tr>
+        <td>Concurrency (rkvd)</td>
+        <td>tight lock, clone-before-I/O, no lock across socket</td>
+        <td>same — both pass the race gate</td>
+        <td>yes — both pass</td>
+      </tr>
+      <tr>
+        <td>Extra positional args</td>
+        <td><strong>lenient</strong> (ignore, exit 0)</td>
+        <td><strong>strict</strong> (exact arity, exit 2)</td>
+        <td>no</td>
+      </tr>
+      <tr>
+        <td>Degenerate (empty/whitespace) store file</td>
+        <td><strong>heals to <code>{}</code></strong></td>
+        <td><strong>hard-fails exit 2 on every verb</strong></td>
+        <td>no</td>
+      </tr>
+      <tr>
+        <td>Error handling</td>
+        <td>narrow <strong>typed</strong> exceptions, central mapping</td>
+        <td>broad <strong>catch-all</strong> funnel</td>
+        <td>no</td>
+      </tr>
+      <tr>
+        <td>Prompt literal fidelity</td>
+        <td>adds a cosmetic trailing space</td>
+        <td><strong>byte-exact</strong> to the spec literal</td>
+        <td>partial</td>
+      </tr>
+      <tr>
+        <td>Documentation vs size</td>
+        <td>always more commented/structured</td>
+        <td>always ~20–40% smaller</td>
+        <td>n/a</td>
+      </tr>
+      <tr>
+        <td>Timeout posture (rkvd)</td>
+        <td>deadline checked in collector only</td>
+        <td>deadline checked <strong>pre-apply</strong> per worker</td>
+        <td>partial</td>
+      </tr>
+    </tbody>
+  </table>
+</section>
+
+<section id="latent-bugs">
+  <h2 id="latent-bugs-heading">Latent bugs found in BOTH providers (all in untested space)</h2>
+  <p>The frozen oracles pin the contract's core; the divergences above live where the
+  spec is silent. Probing that space surfaced real defects <strong>on both sides</strong> — the
+  comparison is, in effect, a differential fuzzer:</p>
+  <ul>
+    <li>
+      <div class="callout callout--danger">
+        <span class="callout-label">Codex / <code>rkv</code> — outright bug</span>
+        <code>RKV_STORE=""</code> breaks all mutations: the store path becomes the empty path, so <code>set</code>/<code>del</code>/<code>clear</code> fail (<code>exit 2</code>) while <code>get</code>/<code>list</code> spuriously report an empty store. Opus's <code>if !p.is_empty()</code> guard sidesteps it.
+      </div>
+    </li>
+    <li>
+      <div class="callout callout--danger">
+        <span class="callout-label">Opus / <code>rkvd</code> — most consequential correctness hole</span>
+        A <code>/batch</code> worker whose op exceeds the 1 s deadline still commits its mutation <em>after</em> the client was told <code>{"error":"timeout"}</code> (a disowned write). Codex's pre-apply deadline check gives the strictly-correct "timeout == didn't happen" semantic.
+      </div>
+    </li>
+    <li>
+      <div class="callout callout--warn">
+        <span class="callout-label">Opus / <code>rbkv</code> — spec-contract leak</span>
+        An unwritable store dir raises an uncaught <code>Errno::EACCES</code> &rarr; <code>exit 1</code> + a raw backtrace, outside the spec's <code>{0,2,4}</code> set. Codex rescues <code>SystemCallError</code> &rarr; clean <code>exit 2</code>.
+      </div>
+    </li>
+    <li>
+      <div class="callout callout--warn">
+        <span class="callout-label">Codex / pervasive (<code>rkv</code>, <code>pykv</code>, <code>rbkv</code>) — fragility, not a hard bug</span>
+        A <code>touch</code>'d or externally-truncated store wedges <em>every</em> command (incl. <code>set</code>) until the file is deleted; Opus heals it.
+      </div>
+    </li>
+    <li>
+      <div class="callout callout--warn">
+        <span class="callout-label">Codex / <code>rkvd</code> — safe-by-accident</span>
+        An unset <code>RKVD_TOKEN</code> becomes the empty string; only the header <code>.trim()</code> during parsing prevents an empty-token bypass. Opus is safe <em>by design</em> (<code>Option</code>/<code>None</code>, fail-closed). (Our committed canonical <code>rustsvc</code> was hardened to refuse to serve on an empty token.)
+      </div>
+    </li>
+    <li>
+      <div class="callout">
+        <span class="callout-label">Opus / <code>pykv</code> — misleading dead code</span>
+        A <code>BrokenPipeError</code> handler that never fires for block-buffered piped stdout (both impls exit 120 identically).
+      </div>
+    </li>
+  </ul>
+</section>
+
+<section id="per-contract-verdicts">
+  <h2 id="per-contract-verdicts-heading">Per-contract verdicts</h2>
+  <ul>
+    <li><strong><code>rkv</code> &rarr; Opus better.</strong> Both byte-identical and Unicode-correct; Codex is
+      leaner/more idiomatic, but Opus avoids the two empty-input failure modes
+      (<code>RKV_STORE=""</code> bug + empty-file brick) that matter for a persistence tool.</li>
+    <li><strong><code>rkvd</code> &rarr; Opus slightly better, each should adopt one of the other's ideas.</strong>
+      Opus has the cleaner spec posture (fail-closed token, percent-decoded keys,
+      value coercion, 400 on malformed envelope); Codex has the better timeout
+      semantic and a slow-loris read timeout Opus lacks.</li>
+    <li><strong><code>pykv</code> &rarr; comparable.</strong> Codex has the better architecture (exception/exit-code
+      hierarchy, injectable streams, 30% smaller, byte-faithful prompt); Opus has the
+      better operational robustness (heals degenerate store files).</li>
+    <li><strong><code>rbkv</code> &rarr; Codex better.</strong> Decisive: Codex never breaches the <code>{0,2,4}</code> exit
+      contract and never emits a backtrace; Opus's unwritable-store path leaks
+      <code>exit 1</code> + a stack trace.</li>
+  </ul>
+</section>
+
+<section id="implications">
+  <h2 id="implications-heading">What this means for intentpkg</h2>
+  <ol>
+    <li><strong>Cross-provider portability is real beyond Go and beyond cli-tools</strong> — a Rust
+      service with a real concurrency gate, plus Python and Ruby, all clean-room from
+      two providers against one frozen oracle.</li>
+    <li><strong>The frozen oracle is a genuine cross-provider contract</strong>, not an
+      Anthropic-shaped one: OpenAI's gpt-5.5 satisfies it byte-for-byte with no
+      knowledge of the tests.</li>
+    <li><strong>The remaining divergences are exactly the spec's underconstraints.</strong> Every
+      bug above is a behavior the spec did not pin and the tests did not probe — so
+      this comparison doubles as a to-do list for hardening the contracts
+      (empty/degenerate store files, empty env vars, post-timeout side-effects,
+      the <code>{0,2,4}</code> exit invariant under I/O failure). That is the
+      cross-model-as-ambiguity-detector thesis, confirmed across providers.</li>
+  </ol>
+</section>
+
+</main>
+<footer class="site-footer">
+  <p>intentpkg documentation &middot; the reading version of the repo sources &middot; <a href="index.html">docs home</a> &middot; <a href="../intentpkg.html">design of record</a></p>
+</footer>
+</body>
+</html>

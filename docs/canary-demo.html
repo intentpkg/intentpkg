@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Ambiguity canary — demonstration</title>
+<link rel="stylesheet" href="_assets/style.css">
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+<nav class="site-nav" aria-label="Documentation">
+  <div class="inner">
+    <a class="brand" href="index.html">intentpkg docs</a>
+    <a href="getting-started.html">Getting started</a>
+    <a href="reference.html">CLI reference</a>
+    <a href="ledger-format.html">Ledger format</a>
+    <a href="opus-vs-codex.html">Opus vs Codex</a>
+    <a href="cross-model-matrix.html">Cross-model matrix</a>
+    <a href="cross-provider-audit.html">Cross-provider audit</a>
+    <a href="canary-demo.html" aria-current="page">Canary demo</a>
+    <a href="security.html">Security</a>
+    <a href="changelog.html">Changelog</a>
+    <a href="../intentpkg.html">Design of record</a>
+  </div>
+</nav>
+<main id="main" class="wrap" tabindex="-1">
+
+<header class="doc-head">
+  <div class="kicker"><span class="dot"></span>Demonstration</div>
+  <h1>Ambiguity canary — demonstration</h1>
+  <p class="lede">Two real canary runs showing how a cheap non-author model stays quiet on precise prose and fires a question on genuinely ambiguous prose.</p>
+  <div class="meta-strip">
+    <span class="tag">canary</span>
+    <span class="tag">ambiguity</span>
+    <span class="tag">spec</span>
+    <span class="tag">intentpkg</span>
+    &middot; <a href="https://github.com/intentpkg/intentpkg/blob/main/docs/canary-demo.md">source</a>
+  </div>
+</header>
+
+<nav class="toc" aria-label="On this page">
+  <div class="toc-label">On this page</div>
+  <ul>
+    <li><a href="#run-a-converges">Run A — a precise spec converges (no question fires)</a></li>
+    <li><a href="#run-b-diverges">Run B — a vague spec diverges (a question would fire)</a></li>
+    <li><a href="#mechanical-vs-judgment">What is mechanical vs. what is judgment</a></li>
+  </ul>
+</nav>
+
+<p>The TEST stage's <strong>ambiguity canary</strong> is a cheap, non-author model that answers
+oracle-shaped probes from a spec's <strong>prose alone</strong> (no tests, no implementation).
+Where its answer <em>diverges</em> from a reasonable reading, the materiality rule fires
+a question; where it <em>converges</em>, the documented default stands and is logged as
+an <code>assumptions[]</code> entry on the intent (now a mechanical <code>intentpkg check</code> gate
+for every <code>interpretation_dependent</code> intent).</p>
+
+<p>These are two real runs (Haiku, spec-prose-only). They show the canary doing both
+jobs: staying quiet on precise prose, and flagging genuinely ambiguous prose.</p>
+
+<section id="run-a-converges">
+  <h2 id="run-a-converges-heading">Run A — a precise spec converges (no question fires)</h2>
+
+  <p>Subject: <code>trials/httpd/spec.md</code>. Probes: the <code>DELETE /kv/{key}</code> safeguard, and
+  <code>POST /batch</code> partial-miss behavior.</p>
+
+  <blockquote>
+    <p><strong>DELETE</strong> &rarr; &#8220;200, body <code>{"key":...,"deleted":true,"warning":"irreversible"}</code>,
+    immediate deletion, no prompt. <strong>UNAMBIGUOUS</strong> &mdash; the spec explicitly states the
+    warning-field-no-prompt safeguard.&#8221;<br>
+    <strong>/batch</strong> &rarr; &#8220;absent keys yield <code>null</code> in <code>results</code>, not omitted. <strong>UNAMBIGUOUS</strong>.&#8221;</p>
+  </blockquote>
+
+  <p>Both converge with the frozen assertions (<code>httpd-functional-006</code>, <code>-008</code>). No
+  question is warranted; the default is logged as the intents' <code>assumptions[]</code>,
+  with the canary run cited as provenance.</p>
+</section>
+
+<section id="run-b-diverges">
+  <h2 id="run-b-diverges-heading">Run B — a vague spec diverges (a question would fire)</h2>
+
+  <p>Subject: a deliberately vague variant whose entire DELETE spec is <em>&#8220;Removes the
+  key. This is a destructive operation, so the service handles it carefully.&#8221;</em></p>
+
+  <div class="callout callout--warn">
+    <span class="callout-label">Verdict</span>
+    <p><strong>SIGNIFICANTLY DIVERGES.</strong> Three defensible implementations:</p>
+    <ol>
+      <li>immediate destructive delete &rarr; <code>204 No Content</code> / <code>404</code> if missing;</li>
+      <li>soft/staged delete &rarr; <code>200 {"status":"deletion_pending"}</code> + a confirm step;</li>
+      <li>idempotent with a confirmation body &rarr; <code>200 {"deleted":true|false,...}</code>.</li>
+    </ol>
+    <p>&#8220;Unambiguous on <em>what</em> happens (the key is removed) but diverges wildly on <em>how
+    the API signals it and whether consent is required</em>.&#8221;</p>
+  </div>
+
+  <p>This is exactly the materiality trigger &mdash; <em>two plausible interpretations produce
+  different tests</em> &mdash; so a batched, capped, multiple-choice question fires; the
+  answer is written back as a one-line spec hardening clause (harden the spec, never
+  the oracle) and the question is never re-asked.</p>
+</section>
+
+<section id="mechanical-vs-judgment">
+  <h2 id="mechanical-vs-judgment-heading">What is mechanical vs. what is judgment</h2>
+
+  <ul>
+    <li><strong>Mechanical (gated):</strong> every <code>interpretation_dependent</code> intent must carry a
+    non-empty <code>assumptions[]</code> (or an answered-question receipt). Enforced by
+    <code>intentpkg check</code>; probed in the regression suite.</li>
+    <li><strong>Judgment (the canary + the question text):</strong> an LLM call, non-deterministic,
+    so it is demonstrated here rather than pinned as a deterministic gate. Reproduce
+    with any cheap model over <code>spec.md</code> alone.</li>
+  </ul>
+</section>
+
+</main>
+<footer class="site-footer">
+  <p>intentpkg documentation &middot; the reading version of the repo sources &middot; <a href="index.html">docs home</a> &middot; <a href="../intentpkg.html">design of record</a></p>
+</footer>
+</body>
+</html>

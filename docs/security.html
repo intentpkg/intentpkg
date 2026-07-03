@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Security policy &amp; trust boundary — intentpkg</title>
+<link rel="stylesheet" href="_assets/style.css">
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+<nav class="site-nav" aria-label="Documentation">
+  <div class="inner">
+    <a class="brand" href="index.html">intentpkg docs</a>
+    <a href="getting-started.html">Getting started</a>
+    <a href="reference.html">CLI reference</a>
+    <a href="ledger-format.html">Ledger format</a>
+    <a href="opus-vs-codex.html">Opus vs Codex</a>
+    <a href="cross-model-matrix.html">Cross-model matrix</a>
+    <a href="cross-provider-audit.html">Cross-provider audit</a>
+    <a href="canary-demo.html">Canary demo</a>
+    <a href="security.html" aria-current="page">Security</a>
+    <a href="changelog.html">Changelog</a>
+    <a href="../intentpkg.html">Design of record</a>
+  </div>
+</nav>
+<main id="main" class="wrap" tabindex="-1">
+
+<header class="doc-head">
+  <div class="kicker"><span class="dot"></span>Security</div>
+  <h1>Security policy &amp; trust boundary</h1>
+  <p class="lede">Vulnerability reporting, execution exposures, and hardening recommendations for intentpkg.</p>
+  <div class="meta-strip">
+    <span class="tag">security</span>
+    <span class="tag">trust-boundary</span>
+    <span class="tag">sandbox</span>
+    <span class="tag">intentpkg</span>
+    &middot; <a href="https://github.com/intentpkg/intentpkg/blob/main/SECURITY.md">source</a>
+  </div>
+</header>
+
+<nav class="toc" aria-label="On this page">
+  <div class="toc-label">On this page</div>
+  <ul>
+    <li><a href="#reporting">Reporting a vulnerability</a></li>
+    <li><a href="#trust-boundary">Trust boundary</a>
+      <ul>
+        <li><a href="#gate-commands">1. The driver executes ledger-provided gate commands</a></li>
+        <li><a href="#data-egress">2. Source code is sent to your model provider</a></li>
+        <li><a href="#redaction">Redaction is not a sandbox</a></li>
+      </ul>
+    </li>
+    <li><a href="#hardening">Hardening recommendations</a></li>
+    <li><a href="#supply-chain">Supply chain</a></li>
+  </ul>
+</nav>
+
+<section id="reporting">
+  <h2>Reporting a vulnerability</h2>
+  <p>Please report suspected vulnerabilities privately via GitHub Security Advisories
+  ("Report a vulnerability" on the repository's <strong>Security</strong> tab) rather than a
+  public issue. Include the version (<code>intentpkg version</code>), the verb and inputs, and
+  a minimal reproduction. We aim to acknowledge within a few days.</p>
+</section>
+
+<section id="trust-boundary">
+  <h2>Trust boundary — read before running on untrusted input</h2>
+  <p>intentpkg has two distinct execution exposures. Understand both before pointing
+  it at a repository, spec, or ledger you did not author.</p>
+
+  <section id="gate-commands">
+    <h3>1. The driver executes ledger-provided gate commands</h3>
+    <div class="callout callout--danger">
+      <span class="callout-label">Execution hazard</span>
+      <p><code>build</code>, <code>fidelity</code>, <code>drill</code>, and <code>repair</code> <strong>execute</strong> commands taken verbatim
+      from the target repository's ledger (<code>gates.compile</code>, <code>gates.test</code>, <code>gates.race</code>,
+      <code>review.compile_gate.command</code>) through the shell, in that repository's directory.
+      This is the same posture as running <code>make</code>, <code>go test</code>, or CI on a repo: a
+      malicious ledger can run arbitrary code as your user.</p>
+      <p>The driver enforces gate <strong>ordering</strong> and <strong>anti-fabrication</strong> (it re-executes
+      pasted evidence and compares exit status). It does <strong>not</strong> sandbox the commands.</p>
+      <p><strong>Run the executing verbs only on repositories and specs you trust, or inside a
+      sandbox</strong> — a container, a VM, or a disposable CI runner. <code>verify</code> is also an
+      executing verb (it runs the regression suite, which re-executes ledger gate
+      commands) and is intended for maintainers/CI inside a checkout. The non-executing
+      verbs — <code>bundle</code>, <code>check</code>, <code>manifest</code> — are safe to run on untrusted input (they
+      read, hash, and lint only).</p>
+    </div>
+  </section>
+
+  <section id="data-egress">
+    <h3>2. Source code is sent to your model provider</h3>
+    <div class="callout callout--danger">
+      <span class="callout-label">Data egress hazard</span>
+      <p>The pipeline's authoring stages run in an <strong>LLM agent runtime you supply</strong>.
+      DESCRIBE surveys the whole repository, and the role bundles carry your <strong>source
+      code and tests to that model provider</strong>. Running intentpkg is therefore a
+      data-egress decision: the provider's data-retention and training terms apply. Do
+      not run it on code you may not disclose to a third party.</p>
+    </div>
+  </section>
+
+  <section id="redaction">
+    <h3>Redaction is not a sandbox</h3>
+    <p>The driver's role-scoped bundles redact what each LLM context <em>should</em> see (e.g.
+    the reviewer bundle excludes the author's reasoning). This is reproducible bundle
+    generation for separation of concerns — it is <strong>not</strong> a security boundary against
+    an agent runtime that already has filesystem access to your repository.</p>
+  </section>
+</section>
+
+<section id="hardening">
+  <h2>Hardening recommendations</h2>
+  <ul>
+    <li>Run <code>build</code>/<code>fidelity</code>/<code>drill</code>/<code>repair</code> in a container or VM with no
+    credentials mounted and no network beyond what the build needs.</li>
+    <li>Review a third-party <code>tests/intent-map.yaml</code>'s <code>gates.*</code> and
+    <code>review.compile_gate.command</code> values (use <code>intentpkg check</code>, which does not
+    execute) before ever running an executing verb on it.</li>
+    <li>In CI, do not run executing verbs against untrusted fork pull requests. This
+    repository's own CI runs only the in-repo driver against in-repo fixtures and
+    restricts fork-PR execution accordingly.</li>
+  </ul>
+</section>
+
+<section id="supply-chain">
+  <h2>Supply chain</h2>
+  <p>The skills and domain corpus are embedded into the binary via <code>//go:embed</code>; when
+  run inside a checkout the on-disk corpus wins, and CI asserts the embedded copy
+  matches the on-disk one (a corpus-drift guard). The driver has <strong>no third-party
+  Go dependencies</strong> (stdlib only), which keeps its own supply-chain surface minimal.</p>
+</section>
+
+</main>
+<footer class="site-footer">
+  <p>intentpkg documentation &middot; the reading version of the repo sources &middot; <a href="index.html">docs home</a> &middot; <a href="../intentpkg.html">design of record</a></p>
+</footer>
+</body>
+</html>

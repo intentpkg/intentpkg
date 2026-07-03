@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Getting started — intentpkg</title>
+<link rel="stylesheet" href="_assets/style.css">
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+<nav class="site-nav" aria-label="Documentation">
+  <div class="inner">
+    <a class="brand" href="index.html">intentpkg docs</a>
+    <a href="getting-started.html" aria-current="page">Getting started</a>
+    <a href="reference.html">CLI reference</a>
+    <a href="ledger-format.html">Ledger format</a>
+    <a href="opus-vs-codex.html">Opus vs Codex</a>
+    <a href="cross-model-matrix.html">Cross-model matrix</a>
+    <a href="cross-provider-audit.html">Cross-provider audit</a>
+    <a href="canary-demo.html">Canary demo</a>
+    <a href="security.html">Security</a>
+    <a href="changelog.html">Changelog</a>
+    <a href="../intentpkg.html">Design of record</a>
+  </div>
+</nav>
+<main id="main" class="wrap" tabindex="-1">
+
+<header class="doc-head">
+  <div class="kicker"><span class="dot"></span>Guide</div>
+  <h1>Getting started with intentpkg</h1>
+  <p class="lede">The end-to-end runbook for onboarding your own repository through <code>describe</code> → <code>test</code> → <code>build</code>.</p>
+  <div class="meta-strip">
+    <span class="tag">getting-started</span>
+    <span class="tag">onboarding</span>
+    <span class="tag">intentpkg</span>
+    <span class="tag">pipeline</span>
+    &middot;
+    <a href="https://github.com/intentpkg/intentpkg/blob/main/GETTING_STARTED.md" target="_blank">source</a>
+  </div>
+</header>
+
+<nav class="toc" aria-label="On this page">
+  <div class="toc-label">On this page</div>
+  <ul>
+    <li><a href="#prerequisites">Prerequisites</a></li>
+    <li><a href="#cost-time-data">Cost, time, and data</a></li>
+    <li><a href="#model-contract">Per-stage model contract</a></li>
+    <li><a href="#install">Install</a></li>
+    <li><a href="#walkthrough">Walkthrough — onboard an existing repo</a></li>
+    <li><a href="#verbs">Verbs at a glance</a></li>
+    <li><a href="#scope">Scope and limits (v1)</a></li>
+  </ul>
+</nav>
+
+<p>This is the end-to-end runbook for using intentpkg on <strong>your own</strong> project. The
+<a href="https://github.com/intentpkg/intentpkg/blob/main/README.md" target="_blank"><code>README</code></a> proves the suite green; this document takes a real
+repository from <code>describe</code> to a green <code>build</code>.</p>
+
+<div class="callout">
+  <span class="callout-label">The one thing to understand first</span>
+  The <code>intentpkg</code> binary is a thin, judgment-free driver. It makes <strong>no model calls</strong>.
+  It assembles role-scoped bundles, validates the artifact chain, and enforces the gates. The
+  actual work — surveying your repo, writing <code>spec.md</code>, authoring and reviewing the tests,
+  implementing to green — is done by an <strong>LLM agent runtime</strong> you supply, reading the
+  skills the driver bundles. <code>intentpkg describe</code>/<code>test</code> print the next command;
+  they do not author anything.
+</div>
+
+<section id="prerequisites">
+  <h2>Prerequisites</h2>
+  <ul>
+    <li><strong>Go 1.26+</strong> on <code>PATH</code> — the only toolchain the driver itself needs (it is a
+      single stdlib-only binary). Your target project also needs its own toolchain;
+      the driver is stack-aware and has green goldens for <strong>Go, Rust, Python, and
+      Ruby</strong> (see <a href="#scope">Scope</a> below).</li>
+    <li><strong>An LLM agent runtime</strong> that can read a directory of files and edit your repo.
+      The pipeline is developed against <strong><a href="https://claude.com/claude-code" target="_blank">Claude Code</a></strong>;
+      the cross-provider trials also use OpenAI's <code>codex</code> CLI. Any agent that can read
+      the bundled skills and write files works — this is the "agent is the runtime" design.</li>
+    <li><strong>A model-provider API key</strong> — bring your own. intentpkg calls no API itself;
+      your agent runtime authenticates to its provider. No key is stored or read by the driver.</li>
+  </ul>
+
+  <section id="cost-time-data">
+    <h3>Cost, time, and data — read before you run</h3>
+    <div class="callout callout--warn">
+      <span class="callout-label">Data egress</span>
+      DESCRIBE surveys your whole repository, and the bundles carry your
+      <strong>source code and tests to your model provider</strong>. Running intentpkg is a
+      data-handling decision: the provider's data-retention terms apply. Do not run
+      it on code you may not send to a third party. See <a href="security.html">Security</a>.
+    </div>
+    <div class="callout callout--warn">
+      <span class="callout-label">Cost / time (order of magnitude)</span>
+      A small project (a CLI like the <code>tdo</code> trial, ~10–20 intents) is minutes of
+      wall-clock and a handful of model calls across the four contexts. A large surface (the
+      <code>sgx</code> trial, ~97 intents) is more — plan for the strong-model author/reviewer
+      being the dominant cost. These are estimates, not guarantees; your runtime and model
+      choice dominate.
+    </div>
+    <div class="callout callout--danger">
+      <span class="callout-label">Trust boundary</span>
+      <code>build</code>, <code>fidelity</code>, <code>drill</code>, and <code>repair</code>
+      <strong>execute</strong> gate commands taken verbatim from the target repo's ledger, via
+      the shell, in that repo's directory. Run them only on repos you trust, or inside a
+      sandbox. See <a href="security.html">Security</a>.
+    </div>
+  </section>
+</section>
+
+<section id="model-contract">
+  <h2>The per-stage model contract</h2>
+  <p>intentpkg's default is a <strong>two-LLM split</strong> across four contexts. You choose the
+  models in your agent runtime; the driver only redacts what each context may see.</p>
+  <table>
+    <thead>
+      <tr>
+        <th>Stage / context</th>
+        <th>Recommended model</th>
+        <th>Why</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>DESCRIBE (author)</td>
+        <td>a strong model</td>
+        <td>extraction + threat-floor judgment is the hardest step</td>
+      </tr>
+      <tr>
+        <td>TEST (author)</td>
+        <td>a strong model</td>
+        <td>the suite's quality is bounded by this model</td>
+      </tr>
+      <tr>
+        <td>TEST (reviewer)</td>
+        <td>a <strong>different family</strong></td>
+        <td>independent eyes catch the author's blind spots; redaction is enforced</td>
+      </tr>
+      <tr>
+        <td>BUILD (builder)</td>
+        <td>a cheaper model</td>
+        <td>it implements to the frozen contract it cannot change</td>
+      </tr>
+    </tbody>
+  </table>
+</section>
+
+<section id="install">
+  <h2>Install</h2>
+  <pre><code class="language-bash">git clone https://github.com/intentpkg/intentpkg &amp;&amp; cd intentpkg
+go build -o intentpkg .          # one self-contained binary (corpus embedded)
+go install .                     # optional: put `intentpkg` on $PATH
+intentpkg version</code></pre>
+</section>
+
+<section id="walkthrough">
+  <h2>The walkthrough — onboard an existing repo</h2>
+  <p>Assume your project is at <code>~/code/myapp</code> (a Go project). Run the driver from the
+  intentpkg checkout (so <code>verify</code>/the corpus resolve), and point it at your repo.</p>
+
+  <section id="step-describe">
+    <h3>1. DESCRIBE — repo → spec + intent ledger</h3>
+    <pre><code class="language-bash">intentpkg describe ~/code/myapp
+# prints: intentpkg bundle ~/code/myapp --role author --out /tmp/myapp-author
+intentpkg bundle ~/code/myapp --role author --out /tmp/myapp-author</code></pre>
+    <p>Now open <code>/tmp/myapp-author/</code> in your agent runtime and tell it: <em>"Read
+    <code>MANIFEST.md</code>, then <code>skills/INVARIANTS.md</code>, then <code>skills/describe.md</code>, and run the
+    DESCRIBE stage against <code>~/code/myapp</code>."</em> The <strong>agent</strong> classifies the domain,
+    writes <code>~/code/myapp/spec.md</code>, enumerates the intents into
+    <code>~/code/myapp/tests/intent-map.yaml</code>, walks the security floor, and runs the
+    extraction-fidelity round-trip. You answer at most one batched question round.</p>
+    <p>At this point eyeball <code>~/code/myapp/spec.md</code>. (<code>intentpkg check</code> is the full
+    ledger↔suite gate, but it expects a <code>Test_&lt;intent_id&gt;</code> per intent — which do not
+    exist until TEST freezes the suite — so run it in step 2, not here; at the
+    describe stage it will report the tests as missing, which is expected.)</p>
+  </section>
+
+  <section id="step-test">
+    <h3>2. TEST — author the suite, then freeze it</h3>
+    <pre><code class="language-bash">intentpkg test ~/code/myapp        # prints the test + review bundle commands
+intentpkg bundle ~/code/myapp/spec.md --role test   --out /tmp/myapp-test
+intentpkg bundle ~/code/myapp/spec.md --role review --out /tmp/myapp-review</code></pre>
+    <p>Run the <strong>test</strong> bundle in your agent runtime (author context): it builds the
+    suite in the canonical in-module test tree, runs the stub-baseline check, and
+    writes the ledger. Then run the <strong>review</strong> bundle in a <strong>fresh, different-family
+    context</strong> (the bundle physically excludes the author's reasoning): it gates the
+    suite on executed compile/race evidence and returns <code>ready</code> or <code>not_ready</code>.</p>
+    <p>Approving the one-page manifest <strong>is the freeze</strong>:</p>
+    <pre><code class="language-bash">intentpkg manifest ~/code/myapp    # the one-line-per-intent surface + its sha256</code></pre>
+    <p>With the suite frozen, the artifact chain now checks clean (no model, deterministic):</p>
+    <pre><code class="language-bash">intentpkg check ~/code/myapp       # ledger↔suite completeness, freeze pins, ratchet</code></pre>
+  </section>
+
+  <section id="step-build">
+    <h3>3. BUILD — implement to green (the gate)</h3>
+    <pre><code class="language-bash">intentpkg build ~/code/myapp</code></pre>
+    <p><code>build</code> refuses to start without a <code>ready</code>, evidenced review block, re-executes
+    the compile gate live, runs the <strong>full</strong> frozen suite (race-first on concurrent
+    specs), and verifies the freeze pins. Hand the <strong>build</strong> bundle
+    (<code>--role build</code>) to a cheaper model to implement against the frozen tests; it
+    cannot touch its own rails. On green you read one STATUS line.</p>
+  </section>
+
+  <section id="step-evolve">
+    <h3>4. EVOLVE — steady state</h3>
+    <pre><code class="language-bash"># edit spec.md (or describe the change in a sentence), then:
+intentpkg evolve ~/code/myapp</code></pre>
+    <p><code>evolve</code> sequences the mechanical gates (check → build) and assembles one
+    reviewable change set. <strong>A bare manual edit to <code>spec.md</code> changes its hash, and the
+    ratchet — run by <code>check</code> at step <code>[1/4]</code> — rejects it</strong> until the ledger records a
+    matching <code>change_event</code> re-pinning <code>spec_sha256</code> (and <code>manifest_sha256</code> if the
+    tests changed). That re-pinning, together with the re-derivation and test
+    regeneration in step <code>[2/4]</code>, is an LLM handoff your agent runtime performs — the
+    driver prints the bundle commands; it does not author. Commit your repo first so
+    the change set can capture a real diff.</p>
+  </section>
+</section>
+
+<section id="verbs">
+  <h2>Verbs at a glance</h2>
+  <pre><code class="language-text">intentpkg help                 full usage
+intentpkg bundle … --role R    assemble a role-scoped, redacted, deterministic bundle
+intentpkg check  &lt;repo&gt;        artifact-chain linter (no model)
+intentpkg manifest &lt;repo&gt;      the freeze manifest + its sha256
+intentpkg build  &lt;repo&gt;        compile + behavioral + race + freeze gate (executes)
+intentpkg fidelity &lt;repo&gt;      extraction round-trip measurement (executes)
+intentpkg evolve &lt;repo&gt;        sequence the steady-state loop (executes build)
+intentpkg drill  &lt;repo&gt;        mutation kill-score for test strength (executes)
+intentpkg repair &lt;repo&gt; …      the frozen-test defect valve (executes)
+intentpkg verify               the regression suite (run inside a checkout)</code></pre>
+</section>
+
+<section id="scope">
+  <h2>Scope and limits (v1)</h2>
+  <ul>
+    <li><strong>Four stacks verified.</strong> Go, Rust, Python, and Ruby each have a green golden
+      built end-to-end and pinned in the suite (<code>trials/tdo</code>, <code>trials/rustcli</code> +
+      <code>rustsvc</code>, <code>trials/pycli</code>, <code>trials/rubycli</code>). A new language needs a stack
+      adapter (<code>domains/_stacks/&lt;lang&gt;.md</code>) and a green golden before it is supported;
+      set the ledger's top-level <code>stack:</code> to select the convention.</li>
+    <li><strong>Small references.</strong> Each domain (cli-tool / service / mcp-server) has one
+      permanently green reference trial; the mcp-server one is a tools-only stdio
+      server. The honest register is in <a href="../intentpkg.html#honest-limits">intentpkg.html — Honest limits</a>.</li>
+    <li><strong>The driver does not sandbox</strong> the gate commands it re-executes; see
+      <a href="security.html">Security</a>.</li>
+  </ul>
+</section>
+
+</main>
+<footer class="site-footer">
+  <p>intentpkg documentation &middot; the reading version of the repo sources &middot; <a href="index.html">docs home</a> &middot; <a href="../intentpkg.html">design of record</a></p>
+</footer>
+</body>
+</html>

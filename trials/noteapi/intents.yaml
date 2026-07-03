@@ -1,0 +1,120 @@
+spec: spec.md
+domain: service
+model: claude-opus-4-8-1m
+derived_at: 2026-06-06T10:05:00Z
+
+non_determinism_notice: >
+  this manifest was LLM-derived (v8 C1) and is not a deterministic function of
+  the spec. two runs may produce slightly different intents or operators. drift
+  is tracked via stable intent_id and the change_events / orphan_intents blocks.
+
+intents:
+  - id: noteapi-structural-001
+    category: structural
+    tier: required
+    source_fields: [stack.build]
+    intent: "the project builds: `go build -o noteapi .` exits 0 and produces an executable."
+    operators: [{exits_with: 0}]
+    fired_from: {primitive: base, rule: project-builds}
+
+  - id: noteapi-structural-002
+    category: structural
+    tier: required
+    source_fields: [stack.start, routes]
+    intent: "the server starts and begins accepting connections: a client can reach it after it prints its LISTENING line."
+    fired_from: {primitive: base, rule: server-starts-and-listens}
+
+  - id: noteapi-functional-001
+    category: functional
+    tier: required
+    source_fields: [routes.GET./health, health]
+    intent: "GET /health responds 200 with a JSON body {status:ok}, well within a short deadline."
+    operators: [{responds_with: 200}, {produces: json}, {times_out_in: "2s"}]
+    guidance: "health primitive: responds_with(200) + times_out_in"
+    fired_from: {primitive: health, rule: health-endpoint, for_each: route}
+
+  - id: noteapi-functional-002
+    category: functional
+    tier: required
+    source_fields: ["routes.POST./register", "routes.POST./register.method=POST"]
+    intent: "POST /register with a valid new {username,password} responds 201; the user is created."
+    operators: [{responds_with: 201}, {produces: json}]
+    fired_from: {primitive: routes, rule: route-responds, for_each: route}
+
+  - id: noteapi-functional-003
+    category: functional
+    tier: required
+    source_fields: ["routes.POST./register.method=POST"]
+    intent: "POST /register with a missing/empty field responds 400 (body validation) with a JSON error."
+    operators: [{responds_with: 400}, {produces: json}]
+    guidance: "routes POST-body-validation rule"
+    fired_from: {primitive: routes, rule: post-validates-body, for_each: route}
+
+  - id: noteapi-functional-004
+    category: functional
+    tier: required
+    source_fields: ["routes.POST./register.auth=none", "routes.POST./register.method=POST"]
+    intent: >
+      POST /register with an already-existing username responds 409 (duplicate)
+      and does not create a second user; the error does not reveal the existing
+      record's details.
+    operators: [{responds_with: 409}, {is_idempotent: true}]
+    guidance: "auth primitive public-POST-409 rule (auth=none mutating POST)"
+    fired_from: {primitive: auth, rule: public-post-409}
+
+  - id: noteapi-functional-005
+    category: functional
+    tier: required
+    source_fields: ["routes.POST./login"]
+    intent: "POST /login with valid credentials responds 200 with a JSON {token}."
+    operators: [{responds_with: 200}, {produces: json}, {requires_auth: bearer}]
+    fired_from: {primitive: auth, rule: register-login-access, for_each: route}
+
+  - id: noteapi-functional-006
+    category: functional
+    tier: required
+    source_fields: ["routes.POST./login"]
+    intent: "POST /login with invalid credentials (unknown user or wrong password) responds 401; missing field responds 400."
+    operators: [{responds_with: 401}, {produces: json}]
+    fired_from: {primitive: auth, rule: register-login-access, for_each: route}
+
+  - id: noteapi-functional-007
+    category: functional
+    tier: required
+    source_fields: ["routes.GET./notes.auth=required", "auth.method"]
+    intent: >
+      GET /notes rejects unauthenticated requests with 401; with a valid bearer
+      token it responds 200 with a JSON array of the caller's notes.
+    operators: [{requires_auth: bearer}, {responds_with: 401}, {produces: json}]
+    guidance: "routes auth-required rule (composes with auth primitive)"
+    fired_from: {primitive: routes, rule: auth-required, for_each: route}
+
+  - id: noteapi-functional-008
+    category: functional
+    tier: required
+    source_fields: ["routes.POST./notes.auth=required", "routes.POST./notes.method=POST"]
+    intent: >
+      POST /notes rejects unauthenticated requests with 401; with a valid token
+      and non-empty text it responds 201 with {id,text}; an empty/missing text
+      responds 422.
+    operators: [{requires_auth: bearer}, {responds_with: 401}, {responds_with: 422}]
+    guidance: "routes auth-required + POST-body-validation compose; 422 on empty body"
+    fired_from: {primitive: routes, rule: auth-required, for_each: route}
+
+  - id: noteapi-security-001
+    category: security
+    tier: required
+    source_fields: [auth, patterns]
+    intent: "no response (success or error) leaks the bearer token or a stored password; errors are JSON {error} with no internals."
+    operators: [{produces: json}]
+    guidance: "no-secret-leak: assert token/password never appear in any response body across paths"
+    fired_from: {primitive: auth, rule: no-hardcoded-secrets}
+
+non_firing_rules:
+  - { rule: post-sql-injection, primitive: routes, reason: "no SQL/DB — in-memory store; injection-resistance threat surface absent" }
+  - { rule: destructive-route-safeguard, primitive: destructive, reason: "no route marked destructive" }
+  - { rule: migrations-run, primitive: data, reason: "no ## data section — in-memory, no tables" }
+  - { rule: token-expiry-refresh, primitive: auth, reason: "no auth.token_lifetime/auth.refresh declared in this trial" }
+
+change_events: []
+orphan_intents: []

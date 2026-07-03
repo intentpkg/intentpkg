@@ -1,0 +1,55 @@
+spec: spec.md
+# one canonical in-module test tree (e2e/multi_test.go), run by `go test ./e2e/...`
+test_command: go test ./e2e/...
+module_root: trials/multi
+intents:
+  - intent_id: multi-structural-001
+    test_file: e2e/multi_test.go
+    test_name: TestMain (build gate)
+    operators_used: [exits_with]
+    interpretation_dependent: false
+    added_at: 2026-05-30T13:10:00Z
+  - intent_id: multi-functional-001
+    test_file: e2e/multi_test.go
+    test_name: Test_multi_functional_001_version_json_stdout
+    operators_used: [exits_with, produces, writes_to]
+    interpretation_dependent: false
+    added_at: 2026-05-30T13:10:00Z
+  - intent_id: multi-functional-002
+    test_file: e2e/multi_test.go
+    test_name: Test_multi_functional_002_requires_auth
+    operators_used: [requires_auth, exits_with, writes_to]
+    interpretation_dependent: false
+    added_at: 2026-05-30T13:10:00Z
+  - intent_id: multi-functional-003
+    test_file: e2e/multi_test.go
+    test_name: Test_multi_functional_003_merges_responses_parallel
+    operators_used: [merges_responses, produces, writes_to, requires_auth, exits_with]
+    interpretation_dependent: false
+    added_at: 2026-05-30T13:10:00Z
+  - intent_id: multi-functional-004
+    test_file: e2e/multi_test.go
+    test_name: Test_multi_functional_004_tolerates_partial_failure
+    operators_used: [tolerates_partial_failure, merges_responses, exits_with]
+    interpretation_dependent: false
+    added_at: 2026-05-30T13:10:00Z
+  - intent_id: multi-functional-005
+    test_file: e2e/multi_test.go
+    test_name: Test_multi_functional_005_times_out
+    operators_used: [times_out_in, exits_with, writes_to]
+    interpretation_dependent: false
+    added_at: 2026-05-30T13:10:00Z
+  - intent_id: multi-functional-006
+    test_file: e2e/multi_test.go
+    test_name: Test_multi_functional_006_usage_exit2
+    operators_used: [exits_with, writes_to]
+    interpretation_dependent: false
+    added_at: 2026-05-30T13:10:00Z
+  - intent_id: multi-security-001
+    test_file: e2e/multi_test.go
+    test_name: Test_multi_security_001_no_token_leak
+    operators_used: [writes_to]
+    interpretation_dependent: false
+    added_at: 2026-05-30T13:10:00Z
+
+orphan_intents: []

@@ -1,0 +1,70 @@
+name: ci
+
+# Mechanizes the project's central claim — "the suite is green; gates are
+# executed, never narrated" — so it cannot silently drift.
+#
+# Two jobs, split by trust, both on hosted `ubuntu-latest` runners (this is a
+# public repository; a self-hosted runner would let a fork PR execute
+# arbitrary code on that machine, so this project does not use one):
+#
+# - `checks` runs on every push and PR (forks included). It builds the
+#   driver, checks formatting and vets the root package, and runs
+#   `go test ./...`, which exercises the driver's own package — no trial gate
+#   commands are executed. Safe on untrusted fork input.
+#
+# - `verify` runs `./intentpkg verify`, the full regression harness, which
+#   EXECUTES ledger gate commands (the live build-gate re-execution, `-race`,
+#   the polyglot trials' own build/test commands, etc.) over the in-repo
+#   fixtures. A fork PR could rewrite those fixtures to run arbitrary commands
+#   on the runner, so this job is gated to pushes and same-repository PRs
+#   only. Fork PRs get `checks` only; `verify` runs after a maintainer merges.
+#   See SECURITY.md.
+#
+# The driver itself is a single stdlib-only Go binary, but the regression
+# suite spans four stacks (Go/Rust/Python/Ruby): `ubuntu-latest` images ship
+# Rust/cargo, Python 3, and Ruby preinstalled, so `verify` can exercise the
+# polyglot trials without any extra setup steps here.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26'   # trials pin `go 1.26` (trials/*/go.mod)
+      - name: build the driver
+        run: go build -o intentpkg .
+      - name: gofmt (root package only)
+        run: |
+          fmt_out="$(gofmt -l *.go)"
+          if [ -n "$fmt_out" ]; then
+            echo "gofmt needs to be run on:"
+            echo "$fmt_out"
+            exit 1
+          fi
+      - name: go vet
+        run: go vet ./...
+      - name: go test (driver package only)
+        run: go test ./...
+
+  verify:
+    runs-on: ubuntu-latest
+    # Do not run the EXECUTING regression suite against untrusted fork PRs.
+    if: >-
+      github.event_name == 'push' ||
+      github.event.pull_request.head.repo.full_name == github.repository
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26'   # Rust, Python 3, and Ruby are preinstalled on ubuntu-latest
+      - name: build the driver
+        run: go build -o intentpkg .
+      - name: intentpkg verify
+        run: ./intentpkg verify

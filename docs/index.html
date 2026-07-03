@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>intentpkg documentation</title>
+<link rel="stylesheet" href="_assets/style.css">
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+<nav class="site-nav" aria-label="Documentation">
+  <div class="inner">
+    <a class="brand" href="index.html" aria-current="page">intentpkg docs</a>
+    <a href="getting-started.html">Getting started</a>
+    <a href="reference.html">CLI reference</a>
+    <a href="ledger-format.html">Ledger format</a>
+    <a href="opus-vs-codex.html">Opus vs Codex</a>
+    <a href="cross-model-matrix.html">Cross-model matrix</a>
+    <a href="cross-provider-audit.html">Cross-provider audit</a>
+    <a href="canary-demo.html">Canary demo</a>
+    <a href="security.html">Security</a>
+    <a href="changelog.html">Changelog</a>
+    <a href="../intentpkg.html">Design of record</a>
+  </div>
+</nav>
+<main id="main" class="wrap" tabindex="-1">
+<header class="doc-head">
+  <div class="kicker"><span class="dot"></span>Documentation</div>
+  <h1>intentpkg documentation</h1>
+  <p class="lede">A project becomes a natural-language description plus a frozen test contract; an LLM rebuilds it from those two artifacts, on rails. These are the reading versions of the project's docs — start with the design of record, then the runbook.</p>
+  <div class="meta-strip">
+    <span class="tag">describe · test · build</span>
+    <span class="sep">·</span>
+    <span class="tag">Go · Rust · Python · Ruby</span>
+    <span class="sep">·</span>
+    <a href="https://github.com/intentpkg/intentpkg/blob/main/README.md">repo README</a>
+  </div>
+</header>
+
+<section id="start-here">
+<h2>Start here</h2>
+<div class="card-grid">
+  <a class="card" href="../intentpkg.html">
+    <h3>Design of record</h3>
+    <p>The system documentation: stages, artifacts, gates, disciplines, the evidence register, honest limits, and roadmap. The canonical reference.</p>
+  </a>
+  <a class="card" href="getting-started.html">
+    <h3>Getting started</h3>
+    <p>The end-to-end runbook for onboarding your own repo through describe → test → build: the model contract, bring-your-own-key, cost, and the data-egress note.</p>
+  </a>
+</div>
+</section>
+
+<section id="evidence">
+<h2>Evidence &amp; analysis</h2>
+<div class="card-grid">
+  <a class="card" href="opus-vs-codex.html">
+    <h3>Opus vs Codex</h3>
+    <p>A controlled cross-provider clean-room comparison across four non-Go contracts: both providers pass the frozen oracles (8/8), with the decision/implementation differences — and a latent bug found on each side.</p>
+  </a>
+  <a class="card" href="cross-model-matrix.html">
+    <h3>Cross-model &amp; cross-provider matrix</h3>
+    <p>Anthropic (Opus × Sonnet × Haiku) and OpenAI (gpt-5.5 / gpt-5.4) implement the frozen contracts and pass byte-identical oracles — the portability record.</p>
+  </a>
+  <a class="card" href="cross-provider-audit.html">
+    <h3>Cross-provider clean-room audit</h3>
+    <p>The committed evidence behind the cross-provider claim: method, the oracle-canary, and the per-cell result tables for the Go and non-Go cells.</p>
+  </a>
+  <a class="card" href="canary-demo.html">
+    <h3>Ambiguity canary</h3>
+    <p>A demonstration of the pre-freeze canary that probes spec prose for ambiguity before the tests are frozen.</p>
+  </a>
+</div>
+</section>
+
+<section id="reference">
+<h2>Reference</h2>
+<div class="card-grid">
+  <a class="card" href="reference.html">
+    <h3>CLI reference</h3>
+    <p>Every verb of the driver — synopsis, flags, exit codes, what it reads and writes, which verbs execute gate commands, corpus resolution, and the gate-execution mechanics.</p>
+  </a>
+  <a class="card" href="ledger-format.html">
+    <h3>The single-ledger format</h3>
+    <p>Field-by-field reference for <code>tests/intent-map.yaml</code>: intents, the operator vocabulary, test binding, the freeze ratchets, history events, and the YAML-subset rules for hand editors.</p>
+  </a>
+  <a class="card" href="security.html">
+    <h3>Security &amp; trust boundary</h3>
+    <p>What executes, what leaves your machine, how to sandbox, and how to report a vulnerability.</p>
+  </a>
+  <a class="card" href="changelog.html">
+    <h3>Changelog</h3>
+    <p>Releases v0.1.0 → v0.3.0: the go-live pass, multi-language support, and the cross-provider extension.</p>
+  </a>
+</div>
+</section>
+
+<section id="about-these-docs">
+<h2>About these docs</h2>
+<p>Each page here is the polished reading version of a source file in the repository (the <code>source</code> link in each page's header points back to it). The Markdown and HTML sources remain the canonical, version-controlled originals; this site is the typographic reading layer, served and indexed alongside the <a href="../intentpkg.html">design of record</a>.</p>
+</section>
+</main>
+<footer class="site-footer">
+  <p>intentpkg documentation &middot; the reading version of the repo sources &middot; <a href="../intentpkg.html">design of record</a> &middot; <a href="https://github.com/intentpkg/intentpkg/blob/main/README.md">README</a></p>
+</footer>
+</body>
+</html>

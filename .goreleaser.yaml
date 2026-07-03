@@ -1,0 +1,53 @@
+# Minimal GoReleaser config for a single, stdlib-only Go binary.
+#
+# Not wired to any GitHub Actions workflow — releases are cut locally by a
+# maintainer, no CI dependency:
+#
+#   goreleaser release --clean
+#
+# (requires a GITHUB_TOKEN with repo scope in the environment to publish
+# release assets; add --skip=publish, or use `--snapshot --clean` instead,
+# to just build+archive locally without touching GitHub.)
+
+version: 2
+
+project_name: intentpkg
+
+builds:
+  - id: intentpkg
+    main: .
+    binary: intentpkg
+    env:
+      - CGO_ENABLED=0
+    goos:
+      - linux
+      - darwin
+      - windows
+    goarch:
+      - amd64
+      - arm64
+    ldflags:
+      - -s -w -X main.version={{ .Version }}
+    # All five OS/arch combinations above build cleanly (stdlib only, no
+    # cgo). But the driver's EXECUTING verbs (build/fidelity/drill/repair/
+    # verify) shell out to run ledger gate commands, which assumes a POSIX
+    # shell (sh/bash) is on PATH. The `windows` binary built here is valid
+    # and its non-executing verbs (bundle/check/manifest) work as-is, but the
+    # executing verbs need WSL or Git Bash on Windows — there is no bare
+    # cmd.exe/PowerShell support for those.
+
+archives:
+  - id: default
+    formats: [tar.gz]
+    name_template: >-
+      {{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+
+checksum:
+  name_template: 'checksums.txt'
+  algorithm: sha256
+
+changelog:
+  disable: true

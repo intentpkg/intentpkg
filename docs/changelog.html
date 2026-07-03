@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Changelog — intentpkg</title>
+<link rel="stylesheet" href="_assets/style.css">
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+<nav class="site-nav" aria-label="Documentation">
+  <div class="inner">
+    <a class="brand" href="index.html">intentpkg docs</a>
+    <a href="getting-started.html">Getting started</a>
+    <a href="reference.html">CLI reference</a>
+    <a href="ledger-format.html">Ledger format</a>
+    <a href="opus-vs-codex.html">Opus vs Codex</a>
+    <a href="cross-model-matrix.html">Cross-model matrix</a>
+    <a href="cross-provider-audit.html">Cross-provider audit</a>
+    <a href="canary-demo.html">Canary demo</a>
+    <a href="security.html">Security</a>
+    <a href="changelog.html" aria-current="page">Changelog</a>
+    <a href="../intentpkg.html">Design of record</a>
+  </div>
+</nav>
+<main id="main" class="wrap" tabindex="-1">
+
+<header class="doc-head">
+  <div class="kicker"><span class="dot"></span>Changelog</div>
+  <h1>Changelog</h1>
+  <p class="lede">All notable changes to intentpkg, in Keep-a-Changelog format.</p>
+  <div class="meta-strip">
+    <span class="tag">changelog</span>
+    <span class="tag">releases</span>
+    <span class="tag">intentpkg</span>
+    &middot; <a href="https://github.com/intentpkg/intentpkg/blob/main/CHANGELOG.md" target="_blank">source</a>
+  </div>
+</header>
+
+<nav class="toc" aria-label="On this page">
+  <div class="toc-label">On this page</div>
+  <ul>
+    <li><a href="#v0-3-0">0.3.0 — 2026-06-21</a></li>
+    <li><a href="#v0-2-0">0.2.0 — 2026-06-21</a></li>
+    <li><a href="#v0-1-0">0.1.0 — 2026-06-20</a></li>
+  </ul>
+</nav>
+
+<p>All notable changes to intentpkg are recorded here. The format follows
+<a href="https://keepachangelog.com/en/1.1.0/" target="_blank">Keep a Changelog</a>, and the project aims to
+follow <a href="https://semver.org/spec/v2.0.0.html" target="_blank">Semantic Versioning</a>.</p>
+
+<section id="v0-3-0">
+  <h2 id="v0-3-0-heading">0.3.0 — 2026-06-21</h2>
+  <p>Cross-provider evidence extended to the non-Go stacks, plus an Opus-vs-Codex
+  implementation comparison.</p>
+
+  <h3 id="v0-3-0-added">Added</h3>
+  <ul>
+    <li><strong>Four cross-provider cells</strong> — OpenAI <code>gpt-5.5</code> (codex-cli) clean-room-implements
+      the Rust cli (<code>rkv</code>), the Rust service (<code>rkvd</code>, concurrent <code>/batch</code> race gate),
+      Python (<code>pykv</code>), and Ruby (<code>rbkv</code>) contracts from the <code>--role build</code> bundle (no
+      tests) and passes the <strong>byte-identical frozen Opus oracle</strong>:
+      <code>trials/{rustcli,rustsvc,pycli,rubycli}-gpt-5.5</code>. Run as <code>pxprov:*</code> cells in the
+      suite; oracles pinned; clean-room audited (oracle-canary 0) in
+      <code>trials/XPROV-AUDIT.md</code>. Suite is 46/46.</li>
+    <li><strong><code>trials/OPUS-VS-CODEX.md</code></strong> — a controlled clean-room comparison: both providers
+      implement all four contracts and pass the frozen oracles (8/8). Documents the
+      character difference (Opus defensive about the environment, ~20–40% larger;
+      Codex defensive about the caller, leaner), the recurring decision patterns, and
+      <strong>a latent bug found on each side</strong> in the space the tests leave open — confirming
+      the cross-model-as-ambiguity-detector thesis, now cross-provider.</li>
+  </ul>
+
+  <h3 id="v0-3-0-changed">Changed</h3>
+  <ul>
+    <li>Honest limits + evidence register (README / <code>intentpkg.html</code>): cross-provider
+      evidence is no longer "thin / Go cli-tool only" — it spans three non-Go languages
+      and the service domain.</li>
+  </ul>
+</section>
+
+<section id="v0-2-0">
+  <h2 id="v0-2-0-heading">0.2.0 — 2026-06-21</h2>
+  <p>Multi-language support: the pipeline and driver are no longer Go-only.</p>
+
+  <h3 id="v0-2-0-added">Added</h3>
+  <ul>
+    <li><strong>Stack-aware driver.</strong> <code>check</code>'s bidirectional completeness is now
+      language-aware (<code>langConv</code>/<code>discoverTests</code> in <code>check.go</code>), selected by the
+      ledger's top-level <code>stack:</code> field; an unknown/empty stack defaults to Go, so
+      every existing ledger is unchanged. <code>build</code> was already language-agnostic (it
+      runs the ledger's own <code>gates.*</code> commands).</li>
+    <li><strong>Stack adapters</strong> <code>domains/_stacks/rust.md</code>, <code>python.md</code>, <code>ruby.md</code> (gate
+      commands, test tree, framework idiom, <code>test_&lt;id&gt;_&lt;slug&gt;</code> naming). The bundler
+      now ships <strong>all</strong> stack adapters, not just Go.</li>
+    <li><strong>Four new green goldens</strong>, each built end-to-end through describe → test →
+      fresh-context review → build, gates biting, and pinned in the regression suite:
+      <ul>
+        <li><code>trials/rustcli</code> (<code>rkv</code> — a kv CLI) and <code>trials/rustsvc</code> (<code>rkvd</code> — a hand-rolled
+          concurrent HTTP kv service with a multi-threaded <code>/batch</code> stress test, the
+          concurrency/race-gate path);</li>
+        <li><code>trials/pycli</code> (<code>pykv</code> — Python, stdlib <code>unittest</code>);</li>
+        <li><code>trials/rubycli</code> (<code>rbkv</code> — Ruby, stdlib <code>minitest</code>).</li>
+      </ul>
+      All zero-third-party. Run as <code>polyglot:*</code> cells; oracles pinned in
+      <code>regression/oracles.sha1</code>. Suite is 42/42.</li>
+    <li><code>regression/run.sh</code> gained a toolchain-guarded polyglot section and a <strong>visible
+      SKIP</strong> state (never a silent pass) for an absent toolchain.</li>
+  </ul>
+
+  <h3 id="v0-2-0-changed">Changed</h3>
+  <ul>
+    <li>Honesty: README / <code>intentpkg.html</code> / <code>GETTING_STARTED.md</code> no longer say "only
+      Go is exercised" — they state the four verified stacks and how to add one.</li>
+  </ul>
+</section>
+
+<section id="v0-1-0">
+  <h2 id="v0-1-0-heading">0.1.0 — 2026-06-20</h2>
+  <p>First tagged release: the describe → test → build pipeline, the single-ledger
+  format, and the stdlib-only Go driver, packaged for external use. This release is
+  the "go-live" pass over an already-working internal system — legal, onboarding,
+  honesty, and robustness rather than new pipeline capability.</p>
+
+  <h3 id="v0-1-0-added">Added</h3>
+  <ul>
+    <li><code>LICENSE</code> (Apache-2.0) for the driver code, <code>NOTICE</code>, and <code>LICENSE-DOCS</code>
+      (CC-BY-4.0) for the documentation, corpus, specs, intents, and tests. The
+      repository's spec/intents/tests license is now the standard CC-BY-4.0 and the
+      previously-undefined "ISL" reference in the prose is gone. Frozen trial fixtures
+      under <code>trials/</code> retain a historical <code>license: ISL</code> frontmatter field — they are
+      immutable freeze artifacts, superseded by <code>LICENSE-DOCS</code>.</li>
+    <li><code>GETTING_STARTED.md</code> — the end-to-end runbook for onboarding your own repo: the
+      per-stage model contract, the bring-your-own-API-key requirement, an
+      order-of-magnitude cost/time estimate, and the data-egress note.</li>
+    <li><code>SECURITY.md</code> — the trust boundary (executing verbs run ledger gate commands;
+      source is sent to your model provider; redaction is not a sandbox), hardening
+      recommendations, and how to report a vulnerability.</li>
+    <li><code>intentpkg help</code> / <code>--help</code> / <code>-h</code> and <code>intentpkg version</code> / <code>--version</code> / <code>-v</code>.
+      Previously both errored as an unknown verb.</li>
+    <li>YAML parser: inline <code>#</code> comments on block scalar values are stripped (quote- and
+      flow-aware), so a hand-edited ledger value like <code>verdict: ready  # note</code> no
+      longer silently breaks a gate or the ratchet. New conformance tests cover it.</li>
+    <li><code>build-lock.yaml</code> now stamps the <code>bundled:</code> date the driver actually knows.</li>
+  </ul>
+
+  <h3 id="v0-1-0-changed">Changed</h3>
+  <ul>
+    <li>Documentation honesty: <code>intentpkg.html</code>, <code>README.md</code>, and <code>skills/test.md</code> no
+      longer claim the driver spawns the reviewer or canary contexts — the driver
+      makes no model calls; the agent runtime runs the contexts. The developer-
+      experience surface now carries a status callout. The <code>intentpkg describe</code>/<code>test</code>
+      stub output states plainly that it prints the next step and writes nothing.</li>
+    <li>The fidelity claim is corrected: <code>check</code> validates an extracted spec's fidelity
+      block; gating publication on the fidelity <em>score</em> is roadmap (uncalibrated).</li>
+    <li><code>sgx</code> is described accurately: green as an at-scale build proof under its own
+      <code>go test</code> harness (<code>sgx-atscale</code>), but its ledger predates the single-ledger
+      format, so <code>intentpkg check</code>/<code>build trials/sgx</code> do not pass on it (re-port is
+      roadmap).</li>
+    <li>Scope is stated: v1 is exercised for Go projects only.</li>
+    <li><code>build-lock.yaml</code>'s header comment now accurately describes which fields the
+      driver fills vs. which the agent harness records.</li>
+  </ul>
+
+  <h3 id="v0-1-0-fixed">Fixed</h3>
+  <ul>
+    <li><code>evolve</code> no longer reports false success: on a repo with no committed git
+      baseline it writes an honest note instead of pasting a <code>git diff</code> usage error
+      into the change set, and its final message no longer claims the LLM-handoff
+      steps "ran end-to-end" when the driver only ran the mechanical gates.</li>
+    <li><code>drill</code> and <code>repair</code> are interrupt-safe: a SIGINT/SIGTERM (or panic) during the
+      in-place mutation restores the source / frozen oracle to its pre-run bytes
+      instead of leaving a mutant on disk.</li>
+    <li><code>describe</code>/<code>test</code>/<code>evolve</code> printed the target directory's basename in their
+      next-step commands, which were unrunnable from the user's working directory;
+      they now print the actual path.</li>
+  </ul>
+
+  <p><a href="https://github.com/intentpkg/intentpkg/releases/tag/v0.1.0" target="_blank">v0.1.0 release on GitHub</a></p>
+</section>
+
+</main>
+<footer class="site-footer">
+  <p>intentpkg documentation &middot; the reading version of the repo sources &middot; <a href="index.html">docs home</a> &middot; <a href="../intentpkg.html">design of record</a></p>
+</footer>
+</body>
+</html>

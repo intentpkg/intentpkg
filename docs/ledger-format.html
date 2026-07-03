@@ -1,0 +1,391 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>The single-ledger format — intentpkg</title>
+<link rel="stylesheet" href="_assets/style.css">
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+<nav class="site-nav" aria-label="Documentation">
+  <div class="inner">
+    <a class="brand" href="index.html">intentpkg docs</a>
+    <a href="getting-started.html">Getting started</a>
+    <a href="reference.html">CLI reference</a>
+    <a href="ledger-format.html" aria-current="page">Ledger format</a>
+    <a href="opus-vs-codex.html">Opus vs Codex</a>
+    <a href="cross-model-matrix.html">Cross-model matrix</a>
+    <a href="cross-provider-audit.html">Cross-provider audit</a>
+    <a href="canary-demo.html">Canary demo</a>
+    <a href="security.html">Security</a>
+    <a href="changelog.html">Changelog</a>
+    <a href="../intentpkg.html">Design of record</a>
+  </div>
+</nav>
+<main id="main" class="wrap" tabindex="-1">
+
+<header class="doc-head">
+  <div class="kicker"><span class="dot"></span>Reference</div>
+  <h1>The single-ledger format</h1>
+  <p class="lede">One file — <code>tests/intent-map.yaml</code> — carries the intents, the gates, the freeze pins, the review evidence, and the append-only history. This is its field-by-field reference, normative to what the validator actually enforces.</p>
+  <div class="meta-strip">
+    <span class="tag">intent-map.yaml</span>
+    <span class="tag">schema</span>
+    <span class="tag">ratchets</span>
+    <span class="tag">yaml subset</span>
+    &middot;
+    <a href="https://github.com/intentpkg/intentpkg/blob/main/check.go">source</a>
+  </div>
+</header>
+
+<nav class="toc" aria-label="On this page">
+  <div class="toc-label">On this page</div>
+  <ul>
+    <li><a href="#location">Location &amp; format detection</a></li>
+    <li><a href="#top-level">Top-level fields</a></li>
+    <li><a href="#intents">Intent entries</a> · <a href="#operators">the operator vocabulary</a> · <a href="#binding">test binding</a></li>
+    <li><a href="#gates">Gates &amp; the suite block</a> · <a href="#review">the review block</a></li>
+    <li><a href="#freeze">The freeze &amp; the ratchets</a> · <a href="#history">history / change events</a></li>
+    <li><a href="#fidelity">The fidelity block</a> · <a href="#stacks">the stack field</a></li>
+    <li><a href="#yaml">YAML subset — hand-editor rules</a></li>
+    <li><a href="#skeleton">A minimal valid skeleton</a></li>
+    <li><a href="#divergences">Where the skill docs and the validator disagree</a></li>
+  </ul>
+</nav>
+
+<p>Two artifacts survive a project's rebuild: the spec and this ledger. The ledger is what the
+driver's gates read — so this page is normative to the <em>validator</em>
+(<code>check.go</code>, <code>gates.go</code>), with the authoring-side skills
+(<code>skills/describe.md</code>, <code>skills/test.md</code>) as the intent behind each field.
+Where the two disagree today, the <a href="#divergences">divergence table</a> says so plainly.</p>
+
+<section id="location">
+  <h2>Location &amp; format detection</h2>
+  <p>The driver looks for <code>&lt;repo&gt;/tests/intent-map.yaml</code>, then
+  <code>&lt;repo&gt;/intent-map.yaml</code>. A ledger is <strong>new-format</strong> (this page) when
+  any of the top-level keys <code>spec_sha256</code>, <code>derivation_notice</code>,
+  <code>derivation</code>, <code>suite</code>, <code>history</code>, or <code>change_events</code>
+  is present; anything else takes the tolerant legacy path (rows need only an
+  <code>intent_id</code> and an existing <code>test_file</code>).</p>
+</section>
+
+<section id="top-level">
+  <h2>Top-level fields</h2>
+  <table>
+    <thead><tr><th>field</th><th>required</th><th>enforced</th><th>meaning</th></tr></thead>
+    <tbody>
+      <tr><td><code>spec</code></td><td>no (default <code>spec.md</code>)</td><td>—</td><td>spec filename, resolved relative to <code>module_root</code></td></tr>
+      <tr><td><code>spec_sha256</code></td><td>recommended</td><td>ratchet</td><td>hash of the spec this suite derives from; presence arms the <a href="#freeze">spec ratchet</a></td></tr>
+      <tr><td><code>domain</code></td><td>convention</td><td>no</td><td><code>cli-tool</code> / <code>service</code> / <code>mcp-server</code> — selects the domain rules at authoring time; the validator never reads it</td></tr>
+      <tr><td><code>stack</code></td><td>no (default <code>go</code>)</td><td>note only</td><td><code>go</code> / <code>rust</code> / <code>python</code> / <code>ruby</code> — selects the <a href="#stacks">test-naming convention</a>; an unknown value falls back to Go with a warning note</td></tr>
+      <tr><td><code>module_root</code></td><td><strong>yes</strong></td><td>fail</td><td>the directory every gate command runs from</td></tr>
+      <tr><td><code>gates</code></td><td>yes in practice</td><td>fail (executing verbs)</td><td><code>compile</code> / <code>test</code> / <code>race</code> commands, verbatim from the stack adapter — see <a href="#gates">gates</a></td></tr>
+      <tr><td><code>derivation_notice</code></td><td>convention</td><td>no</td><td>the honesty admission that derivation is LLM judgment (<code>llm-judged</code>)</td></tr>
+      <tr><td><code>provenance</code></td><td>no</td><td>arms fidelity</td><td><code>extracted</code> arms the <a href="#fidelity">fidelity gate</a>; absent for forward-authored specs</td></tr>
+      <tr><td><code>intents</code></td><td><strong>yes, non-empty</strong></td><td>fail</td><td>the <a href="#intents">intent rows</a></td></tr>
+      <tr><td><code>non_firing_rules</code></td><td>no</td><td>no</td><td>audit trail of domain rules that did not fire (<code>{group, rule, reason}</code>)</td></tr>
+      <tr><td><code>security_triage</code></td><td>no</td><td>no</td><td>persistent security queue (<code>{threat, source, disposition, receipt}</code>; disposition <code>open</code>/<code>accept</code>/<code>mitigate_now</code>/<code>defer</code>)</td></tr>
+      <tr><td><code>fidelity</code></td><td>iff extracted</td><td>fail</td><td>the extraction round-trip evidence — see <a href="#fidelity">fidelity</a></td></tr>
+      <tr><td><code>suite</code></td><td><strong>yes</strong></td><td>fail</td><td>test tree, freeze, oracles, review — see <a href="#gates">suite</a> and <a href="#review">review</a></td></tr>
+      <tr><td><code>history</code></td><td>yes (may be <code>[]</code>)</td><td>ratchet reads it</td><td>append-only event log — see <a href="#history">history</a>. <strong>Keep it the last top-level key</strong>: the driver appends entries at end-of-file</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section id="intents">
+  <h2>Intent entries</h2>
+  <p>Each row is one behavioral claim, in the developer's language, bound to exactly one frozen
+  test by naming convention.</p>
+  <ul>
+    <li><strong><code>id</code></strong> — required (the only hard-validated row field). Convention <code>&lt;name&gt;-&lt;category&gt;-&lt;seq&gt;</code>; <em>stable</em> — keyed on the rule that fired and the spec fields it bound, never on prose, so the same rule on the same fields yields the same id across re-derivations. Dashes are mangled to underscores in test names.</li>
+    <li><strong><code>description</code></strong> — one plain-language sentence. This exact line is what the freeze manifest renders and pins — editing it after freeze trips the <a href="#freeze">manifest ratchet</a>. Operator names never appear in it.</li>
+    <li><strong><code>category</code></strong> — <code>structural</code> / <code>functional</code> / <code>performance</code> / <code>security</code> / <code>security-hardening</code> / <code>domain-specific</code>. Informational; unvalidated.</li>
+    <li><strong><code>tier</code></strong> — <code>required</code> or <code>advisory</code>; rendered into the manifest line. Security and destructive-path intents are always <code>required</code>.</li>
+    <li><strong><code>source_fields</code></strong> — the spec field paths this intent derives from (provenance; quote paths containing colons).</li>
+    <li><strong><code>operators_used</code></strong> — a list of <code>- name: value</code> entries from the <a href="#operators">closed vocabulary</a>. Omit the key entirely when no operator applies: absence means "no claim", never "forbidden".</li>
+    <li><strong><code>interpretation_dependent</code></strong> — <code>true</code> when prose alone constrained the assertion. <em>Validated:</em> a truthy value requires a non-empty <code>assumptions</code> list (the documented default or the answered question), and the manifest line gains an <code>[interpretation-dependent]</code> badge.</li>
+    <li><strong><code>orphan</code></strong> — added when an intent stops deriving from the spec: <code>{since, resolution: kept|retired, receipt}</code>. A <em>kept</em> orphan is still a live row and still requires its test.</li>
+  </ul>
+
+  <h3 id="operators">The operator vocabulary</h3>
+  <p>Eleven closed, typed operators. The set is closed on the authoring side (describe may not
+  invent one); the validator keys only on the three race-gate triggers, marked ▲ below.</p>
+  <table>
+    <thead><tr><th>operator</th><th>claim</th></tr></thead>
+    <tbody>
+      <tr><td><code>blocks_on(stream)</code></td><td>blocks waiting for input on the named stream (stdin, HTTP body) — deliberately <em>not</em> a race trigger: a blocking read is sequential</td></tr>
+      <tr><td><code>exits_with(code)</code></td><td>the process exits with that integer code</td></tr>
+      <tr><td><code>responds_with(status)</code></td><td>the HTTP response carries that status</td></tr>
+      <tr><td><code>times_out_in(duration)</code> ▲</td><td>completes within the duration or fails</td></tr>
+      <tr><td><code>is_idempotent</code></td><td>repeat-safe; <code>false</code> is an asserted negation (run twice, second must fail), not mere absence</td></tr>
+      <tr><td><code>is_destructive(reversibility)</code></td><td><code>irreversible</code> or <code>recoverable</code>; drives the consent-prompt / warning-field safeguards</td></tr>
+      <tr><td><code>requires_auth(scheme)</code></td><td>must authenticate via the scheme (e.g. <code>bearer</code>)</td></tr>
+      <tr><td><code>produces(format)</code></td><td>output parses as the format (<code>json</code>, <code>table</code>, <code>text</code>)</td></tr>
+      <tr><td><code>writes_to(stream)</code></td><td>the payload lands on <code>stdout</code>/<code>stderr</code> — and not the other</td></tr>
+      <tr><td><code>merges_responses(n)</code> ▲</td><td>fans out n sub-requests concurrently and merges the results</td></tr>
+      <tr><td><code>tolerates_partial_failure(placeholder)</code> ▲</td><td>a failed leg yields the placeholder (<code>null</code>, <code>empty_array</code>, <code>error_object</code>), not an abort</td></tr>
+    </tbody>
+  </table>
+
+  <h3 id="binding">Test binding — by name, not by path</h3>
+  <p>There is no per-intent test-path field. Binding is bidirectional naming:
+  every intent id must have a test named <code>&lt;prefix&gt;&lt;mangled_id&gt;</code> or
+  <code>&lt;prefix&gt;&lt;mangled_id&gt;_&lt;slug&gt;</code> in the suite tree, and every discovered
+  test function (minus exemptions — Go's <code>TestMain</code>) must map back to a live intent row.
+  A miss in either direction fails <code>check</code>. The prefix comes from the
+  <a href="#stacks">stack</a>: <code>Test_</code> for Go, <code>test_</code> elsewhere.</p>
+  <div class="callout callout--warn">
+    <span class="callout-label">Known divergence — advisory tests</span>
+    The skills document a <code>Test_advisory_&lt;id&gt;_&lt;slug&gt;</code> prefix for
+    measurement-only tests, but the completeness check has no advisory exemption: such a name
+    currently maps to no intent and fails the reverse check. No green ledger uses an advisory row
+    yet; until the validator learns the prefix, keep advisory measurements out of the suite tree.
+  </div>
+</section>
+
+<section id="gates">
+  <h2>Gates &amp; the suite block</h2>
+  <p><code>gates:</code> holds the verbatim commands the executing verbs run from
+  <code>module_root</code> — copied from the stack adapter, e.g. for Go:</p>
+  <pre><code>gates:
+  compile: "go vet ./..."
+  race: "go test -race ./e2e/..."
+  test: "go test ./e2e/..."</code></pre>
+  <p>Non-Go stacks have no race detector; their <code>race</code> is the test command re-run.
+  Consumption: <code>build</code> re-executes the <em>review's</em> recorded compile command, then
+  <code>gates.test</code>, then <code>gates.race</code> when triggered; <code>fidelity</code> and
+  <code>drill</code> run <code>gates.test</code>; <code>repair</code> runs
+  <code>gates.compile</code>.</p>
+  <p><code>suite:</code> subkeys:</p>
+  <ul>
+    <li><strong><code>tree</code></strong> — the test tree relative to <code>module_root</code>; defaults to <code>e2e</code>. (Rust/Python/Ruby goldens use <code>tests</code>.)</li>
+    <li><strong><code>naming</code></strong> — documentation of the convention. The validator derives the real convention from <code>stack:</code> and never reads this key.</li>
+    <li><strong><code>stub_baseline</code></strong> — executed evidence that the suite fails against an empty stub (<code>{command, output, vacuous: []}</code>); any <code>vacuous</code> entry blocks a <code>ready</code> verdict. Enforced by the review skill contract, not the validator.</li>
+    <li><strong><code>freeze</code>, <code>oracles</code>, <code>review</code></strong> — next two sections.</li>
+  </ul>
+  <p><strong>The race-gate trigger is mechanical:</strong> any intent carrying
+  <code>merges_responses</code>, <code>tolerates_partial_failure</code>, or
+  <code>times_out_in</code> triggers it. When triggered, <code>check</code> demands executed
+  evidence in <code>suite.review.race_gate</code> (command, pasted output, exit status
+  <code>0</code>), and <code>build</code> re-runs the race gate live unless the recorded run
+  already passed. When not triggered, record <code>triggered_by: "not triggered"</code>. A fourth,
+  judgment-side trigger — concurrency described in the spec's <code>## patterns</code> prose — is
+  the reviewer's to apply; the validator cannot see prose.</p>
+</section>
+
+<section id="review">
+  <h2>The review block (<code>suite.review</code>)</h2>
+  <p>Written only by the fresh-context reviewer. What the <strong>build gate</strong> mechanically
+  requires of it:</p>
+  <ul>
+    <li><code>verdict</code> — exactly <code>ready</code> (the only other value is <code>not_ready</code>; there is nothing between);</li>
+    <li><code>compile_gate</code> — the reviewer's executed compile run: non-empty <code>command</code>, pasted <code>output</code>, <code>exit_status: 0</code>. The build gate <em>re-executes this exact command live</em> and compares exit status — a narrated or stale gate is refused mechanically;</li>
+    <li><code>intents_reviewed</code> — an integer equal to the number of intent rows (the proof-of-walk);</li>
+    <li><code>contamination_scan.result</code> — must be <code>clean</code> if the key is present (<code>consumed:</code> lists everything the reviewer read);</li>
+    <li><code>race_gate</code> — executed evidence when <a href="#gates">triggered</a>.</li>
+  </ul>
+  <p><code>failures</code> (exception-only) and <code>flags</code> are recorded for the human;
+  they never machine-block. <code>files: [{file, sha256}]</code> records what was reviewed — the
+  guarantee that the reviewed copy is the run copy comes from the oracle pins, which both
+  <code>check</code> and <code>build</code> verify against on-disk bytes.</p>
+</section>
+
+<section id="freeze">
+  <h2>The freeze &amp; the ratchets</h2>
+  <p>Four pins, each verified mechanically:</p>
+  <ol>
+    <li><strong>The spec ratchet.</strong> <code>spec_sha256</code> vs the spec file's bytes. Drift requires a <code>change_event</code> in <code>history</code> carrying the exact new hash — the ratchet authorizes content, not "any edit".</li>
+    <li><strong>The manifest ratchet.</strong> <code>suite.freeze.manifest_sha256</code> vs the rendered manifest — one line per intent, <code>&lt;description&gt; [&lt;id&gt;] tier=&lt;tier&gt;</code>, ledger order (<code>intentpkg manifest</code> prints it and its hash). Enforced once <code>freeze.frozen_at</code> is set; editing any frozen intent's description, id, tier, flag, order, or count trips it, and only a <code>change_event</code> with the new <code>manifest_sha256</code> authorizes it.</li>
+    <li><strong>Oracle pins.</strong> <code>suite.oracles: [{file, sha256}]</code> — each frozen test file, hash-checked at <code>check</code> and again at <code>build</code> (<em>reviewed copy = run copy</em>).</li>
+    <li><strong>The independent cross-check.</strong> For oracles inside the driver repo, <code>regression/oracles.sha1</code> is a second, independently maintained pin — a coordinated ledger+file edit still trips it.</li>
+  </ol>
+  <p><code>suite.freeze.frozen_at</code> plus a consent <code>receipt</code>
+  (<code>{decision, options_presented, chosen, rationale, decided_by, date}</code>) records the one
+  human approval the pipeline asks for.</p>
+  <p><strong>After a valid spec change</strong> there are two maintenance patterns, both accepted:
+  re-pin the recorded hashes in place and append a descriptive <code>change_event</code>, or leave
+  the old recorded hashes and put the <em>new</em> <code>spec_sha256</code> /
+  <code>manifest_sha256</code> on the event itself. The error messages instruct the second.</p>
+  <p><strong>Repair note:</strong> the defect valve (<code>intentpkg repair</code>) rewrites a
+  frozen file and records the new hash in its history entry, but does <em>not</em> update
+  <code>suite.oracles</code> or <code>regression/oracles.sha1</code> — re-pin them, or the next
+  <code>check</code> fails on the mismatch by design.</p>
+</section>
+
+<section id="history">
+  <h2>history / change events</h2>
+  <p>Append-only, never edited or compacted, and kept as the <strong>last top-level key</strong> —
+  driver verbs append entries at end-of-file. Three kinds:</p>
+  <ul>
+    <li><strong><code>change_event</code></strong> — authorizes spec/manifest drift. Machine-read fields: <code>kind</code>, and (when authorizing) <code>spec_sha256</code> / <code>manifest_sha256</code> with the new hashes. Everything else (<code>summary</code>, <code>date</code>, <code>intents_added</code>, …) is free-form audit trail.</li>
+    <li><strong><code>defect_fix</code></strong> — written by <code>repair</code>: file, new hash, trigger, evidence, control.</li>
+    <li><strong><code>consent</code></strong> — written by <code>build --no-review</code> / <code>--skip-check</code>: the recorded exception. Consent is audited, never silent.</li>
+  </ul>
+  <p><code>intentpkg evolve</code> leans on all of this: a spec edit without an authorizing
+  <code>change_event</code> fails its first step, and its last step emits the linked change set.</p>
+</section>
+
+<section id="fidelity">
+  <h2>The fidelity block (extracted specs)</h2>
+  <p>Armed by <code>provenance: extracted</code> — the describe-from-existing-code path. The
+  candidate suite must run against the <em>original</em> code
+  (<code>intentpkg fidelity</code>), and the ledger must record the partition:</p>
+  <pre><code>provenance: extracted
+fidelity:
+  candidate_total: 16     # positive int
+  passed: 16              # ints; passed + confirmed_gaps == candidate_total
+  confirmed_gaps: 0       # each gap individually confirmed, never assumed
+  evidence: |
+    $ go test ./e2e/...   # the verbatim round-trip command + output
+    ok  ...
+  run_at: 2026-06-14</code></pre>
+  <p>The validator enforces the arithmetic and a non-empty <code>evidence</code>. The round-trip
+  exists to catch extraction errors — the candidate gets fixed, never the original. Forward-built
+  specs carry a free-text <code>fidelity: note:</code> instead (legal, since provenance is
+  absent). Gating publication on a fidelity <em>score</em> is roadmap — the threshold is
+  uncalibrated.</p>
+</section>
+
+<section id="stacks">
+  <h2>The <code>stack:</code> field</h2>
+  <table>
+    <thead><tr><th>stack</th><th>files scanned</th><th>test prefix</th><th>exemptions</th><th>typical tree</th></tr></thead>
+    <tbody>
+      <tr><td><code>go</code> (default)</td><td><code>*.go</code></td><td><code>Test_</code></td><td><code>TestMain</code></td><td><code>e2e</code></td></tr>
+      <tr><td><code>rust</code></td><td><code>*.rs</code></td><td><code>test_</code></td><td>—</td><td><code>tests</code></td></tr>
+      <tr><td><code>python</code></td><td><code>*.py</code></td><td><code>test_</code></td><td>—</td><td><code>tests</code></td></tr>
+      <tr><td><code>ruby</code></td><td><code>*.rb</code></td><td><code>test_</code></td><td>—</td><td><code>tests</code></td></tr>
+    </tbody>
+  </table>
+  <p>The stack selects the completeness convention and names the
+  <code>domains/_stacks/&lt;lang&gt;.md</code> adapter that supplies the gate commands. In the
+  non-Go stacks any function whose name starts with <code>test</code> counts as an intent test —
+  helpers must not start with <code>test</code>. A new language needs a stack adapter and a green
+  golden before it carries a verified claim.</p>
+</section>
+
+<section id="yaml">
+  <h2>YAML subset — hand-editor rules</h2>
+  <p>The driver parses a deliberate YAML subset (conformance-locked by its own tests). If you edit
+  a ledger by hand, these are the rules that bite:</p>
+  <ul>
+    <li><strong>Spaces only</strong> — a tab in indentation is a hard parse error.</li>
+    <li><strong>Everything is a string</strong> — numbers are never coerced; gate comparisons are string-based (<code>exit_status: 0</code> is the string <code>"0"</code>). Only unquoted <code>true</code>/<code>false</code> are booleans; <code>"false"</code> is a truthy string; there is no null token.</li>
+    <li><strong>Block scalars don't fold or chomp</strong> — <code>|</code>, <code>&gt;</code>, and their <code>+</code>/<code>-</code> variants are all treated as literal keep.</li>
+    <li><strong>Full-line <code>#</code> comments are dropped everywhere — including inside block scalars.</strong> Never make a <code>#</code>-leading line inside pasted <code>evidence</code> load-bearing. Trailing <code>  # comment</code> is stripped from plain scalars only (quote-aware).</li>
+    <li><strong>No anchors, aliases, tags, or merge keys</strong> — they parse as literal text, silently. No multi-line flow collections. Duplicate keys: last one wins, silently.</li>
+    <li><strong>Quote keys containing colons</strong> (<code>"GET /healthz":</code>).</li>
+    <li><strong>Keep <code>history:</code> the last top-level key</strong> — the driver appends entries at end-of-file.</li>
+    <li><strong>Never convert line endings of pinned files</strong> — the parser tolerates CRLF, but every hash is over raw bytes.</li>
+  </ul>
+</section>
+
+<section id="skeleton">
+  <h2>A minimal valid skeleton (cli-tool, Go)</h2>
+  <p>Assembled from the green goldens; satisfies every mechanical check. Placeholders in angle
+  brackets.</p>
+  <pre><code># &lt;name&gt; — the single ledger (new format). history stays the last key.
+spec: spec.md
+spec_sha256: &lt;sha256 of spec.md bytes&gt;
+domain: cli-tool
+stack: go
+module_root: .
+gates:
+  compile: "go vet ./..."
+  race: "go test -race ./e2e/..."
+  test: "go test ./e2e/..."
+derivation_notice: llm-judged
+
+intents:
+  - id: &lt;name&gt;-functional-001
+    description: "version prints a JSON object (name, version) on stdout, exit 0"
+    category: functional
+    tier: required
+    source_fields: [commands.version]
+    operators_used:
+      - produces: json
+      - writes_to: stdout
+      - exits_with: 0
+    interpretation_dependent: false
+
+non_firing_rules: []
+security_triage: []
+
+suite:
+  tree: e2e
+  naming: "Test_&lt;intent_id&gt;_&lt;slug&gt;"
+  stub_baseline:
+    command: "go test ./e2e/...   (against an empty func main(){} stub)"
+    output: |
+      FAIL  example.com/&lt;name&gt;/e2e   (behavioral tests fail against the stub)
+    vacuous: []
+  freeze:
+    frozen_at: &lt;date&gt;
+    manifest_sha256: &lt;sha256 printed by `intentpkg manifest`&gt;
+    receipt: { decision: "freeze the suite", options_presented: [approve, revise],
+               chosen: approve, rationale: "manifest reviewed", decided_by: operator,
+               date: &lt;date&gt; }
+  oracles:
+    - { file: &lt;name&gt;_test.go, sha256: &lt;sha256 of the frozen test file&gt; }
+  review:
+    verdict: ready
+    reviewed_at: &lt;date&gt;
+    reviewer: "fresh-context review (different model family)"
+    files:
+      - { file: &lt;name&gt;_test.go, sha256: &lt;same pin&gt; }
+    compile_gate:
+      command: "go vet ./..."
+      run_from: "."
+      exit_status: 0
+      output: |
+        (clean)
+    race_gate:
+      triggered_by: "not triggered"
+    intents_reviewed: 1
+    failures: []
+    flags: []
+    contamination_scan:
+      consumed: [spec.md, tests/intent-map.yaml, e2e/&lt;name&gt;_test.go]
+      result: clean
+
+history: []</code></pre>
+  <p>A real row, from the tdo golden — the destructive-path shape:</p>
+  <pre><code>  - id: tdo-functional-008
+    description: "rm prompts on stderr and removes the task only on a 'y' reply from stdin, exit 0"
+    category: functional
+    tier: required
+    source_fields: [commands.rm.destructive, commands.rm.interactive]
+    operators_used:
+      - is_destructive: irreversible
+      - blocks_on: stdin
+      - exits_with: 0
+    interpretation_dependent: false</code></pre>
+</section>
+
+<section id="divergences">
+  <h2>Where the skill docs and the validator disagree</h2>
+  <p>Kept here deliberately — the project documents its gaps rather than papering over them. These
+  are authoring-doc statements the validator does not (yet) enforce, or enforces differently:</p>
+  <table>
+    <thead><tr><th>topic</th><th>the docs say</th><th>the validator does</th></tr></thead>
+    <tbody>
+      <tr><td>advisory tests</td><td><code>Test_advisory_&lt;id&gt;_&lt;slug&gt;</code> for measurement-only tests</td><td>no advisory exemption — the name fails the reverse completeness check (latent; no green ledger uses one)</td></tr>
+      <tr><td><code>change_event</code> schema</td><td>a fixed field list omitting <code>manifest_sha256</code></td><td>only <code>kind</code> + <code>spec_sha256</code> / <code>manifest_sha256</code> have machine meaning; the rest is free-form</td></tr>
+      <tr><td><code>defect_fix</code> schema</td><td><code>files: []</code>, block evidence, <code>new_pins</code></td><td>the driver writes <code>file</code>, <code>new_sha256</code>, <code>trigger</code>, <code>evidence</code>, <code>control</code>, <code>decided_by</code>, <code>date</code></td></tr>
+      <tr><td><code>category</code> vocabulary</td><td><code>protocol</code> (test skill) vs <code>domain-specific</code> (describe skill)</td><td>never read — real ledgers use <code>domain-specific</code></td></tr>
+      <tr><td><code>suite.naming</code></td><td>presented as schema</td><td>never read — the convention derives from <code>stack:</code></td></tr>
+      <tr><td>freeze-time pin equality</td><td>"the driver verifies review hashes at freeze time"</td><td>no freeze verb exists; <code>review.files[].sha256</code> is never machine-compared — oracle pins carry the guarantee transitively</td></tr>
+      <tr><td>race trigger from prose</td><td>spec <code>## patterns</code> concurrency prose is a mandatory trigger</td><td>only the three operators trigger mechanically; the prose row is reviewer judgment</td></tr>
+      <tr><td><code>stub_baseline</code></td><td>required executed evidence</td><td>enforced by the review skill contract, not the validator</td></tr>
+    </tbody>
+  </table>
+</section>
+
+</main>
+<footer class="site-footer">
+  <p>intentpkg documentation &middot; the reading version of the repo sources &middot; <a href="../intentpkg.html">design of record</a> &middot; <a href="https://github.com/intentpkg/intentpkg/blob/main/README.md">README</a></p>
+</footer>
+</body>
+</html>

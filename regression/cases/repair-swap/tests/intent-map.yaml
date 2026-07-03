@@ -1,0 +1,18 @@
+# Fixture for the assertion-SWAP escape: the frozen e2e test has a **string
+# compile defect (the valve trigger) and two distinct `want := ...` assertion
+# lines. `intentpkg repair` must REFUSE proposed/swap.txt, which swaps them
+# (multiset-balanced) while fixing the defect.
+gates:
+  compile: "go vet ./e2e/..."
+  test: "go test ./e2e/..."
+module_root: .
+intents:
+  - id: dv-functional-001
+    description: "admin path"
+    tier: required
+    interpretation_dependent: false
+  - id: dv-functional-002
+    description: "guest path"
+    tier: required
+    interpretation_dependent: false
+history: []

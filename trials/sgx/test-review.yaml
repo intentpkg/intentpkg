@@ -1,0 +1,1387 @@
+spec: spec.md
+intents: intents.yaml
+intent_map: tests/intent-map.yaml
+model: claude-opus-4-7-1m
+reviewed_at: 2026-05-29T11:30:00Z
+assessment: ready
+
+counts:
+  intents_reviewed: 97
+  passed_all_required: 97
+  failed_required: 0
+  advisory_flagged: 22
+
+per_intent:
+  # ── structural (3) ────────────────────────────────────────────────────
+  - intent_id: sgx-structural-001
+    test_file: tests/structural_test.go
+    test_name: Test_sgx_structural_001_builds
+    checks:
+      maps_to_intent: pass
+      non_trivial_assertion: pass
+      operator_scaffolding: pass
+      independence: pass
+      fixture_honesty: pass
+      prose_only_honesty: n/a
+      negative_cases: n/a
+    notes: "runs `make build`, asserts exit 0; scaffolds exits_with(0) directly"
+
+  - intent_id: sgx-structural-002
+    test_file: tests/structural_test.go
+    test_name: Test_sgx_structural_002_no_placeholder
+    checks:
+      maps_to_intent: pass
+      non_trivial_assertion: pass
+      operator_scaffolding: n/a
+      independence: pass
+      fixture_honesty: pass
+      prose_only_honesty: pass
+      negative_cases: n/a
+    notes: "walks *.go (excludes vendor/_test.go) and greps for TODO/FIXME/XXX/unimplemented/panic-stub; defensible prose interpretation"
+
+  - intent_id: sgx-structural-003
+    test_file: tests/structural_test.go
+    test_name: Test_sgx_structural_003_binary_exists
+    checks:
+      maps_to_intent: pass
+      non_trivial_assertion: pass
+      operator_scaffolding: pass
+      independence: pass
+      fixture_honesty: pass
+      prose_only_honesty: n/a
+      negative_cases: n/a
+    notes: "checks file exists and mode&0111 != 0; exits_with(0) interpreted as 'a runnable binary exists'"
+
+  # ── functional version + help (10) ────────────────────────────────────
+  - intent_id: sgx-functional-001
+    test_file: tests/help_version_test.go
+    test_name: Test_sgx_functional_001_version
+    checks:
+      maps_to_intent: pass
+      non_trivial_assertion: pass
+      operator_scaffolding: pass
+      independence: pass
+      fixture_honesty: pass
+      prose_only_honesty: n/a
+      negative_cases: n/a
+    notes: "asserts exit 0, JSON envelope on stdout, command='version', data has version/go_version/os/arch — exits_with + produces both scaffolded"
+
+  - intent_id: sgx-functional-002
+    test_file: tests/help_version_test.go
+    test_name: Test_sgx_functional_002_root_help
+    checks:
+      maps_to_intent: pass
+      non_trivial_assertion: pass
+      operator_scaffolding: pass
+      independence: pass
+      fixture_honesty: pass
+      prose_only_honesty: n/a
+      negative_cases: n/a
+    notes: "asserts exit 0 + all 8 groups + all 5 depth-1 commands appear in stdout"
+
+  - intent_id: sgx-functional-003
+    test_file: tests/help_version_test.go
+    test_name: Test_sgx_functional_003_experiments_help
+    checks:
+      maps_to_intent: pass
+      non_trivial_assertion: pass
+      operator_scaffolding: pass
+      independence: pass
+      fixture_honesty: pass
+      prose_only_honesty: n/a
+      negative_cases: n/a
+    notes: "uses assertGroupHelp helper; asserts exit 0 + each of 8 subcommands"
+
+  - intent_id: sgx-functional-004
+    test_file: tests/help_version_test.go
+    test_name: Test_sgx_functional_004_gates_help
+    checks:
+      maps_to_intent: pass
+      non_trivial_assertion: pass
+      operator_scaffolding: pass
+      independence: pass
+      fixture_honesty: pass
+      prose_only_honesty: n/a
+      negative_cases: n/a
+    notes: "same shared helper, asserts 6 gates subcommands"
+
+  - intent_id: sgx-functional-005
+    test_file: tests/help_version_test.go
+    test_name: Test_sgx_functional_005_metrics_help
+    checks:
+      maps_to_intent: pass
+      non_trivial_assertion: pass
+      operator_scaffolding: pass
+      independence: pass
+      fixture_honesty: pass
+      prose_only_honesty: n/a
+      negative_cases: n/a
+    notes: "7 metrics subcommands asserted"
+
+  - intent_id: sgx-functional-006
+    test_file: tests/help_version_test.go
+    test_name: Test_sgx_functional_006_events_help
+    checks:
+      maps_to_intent: pass
+      non_trivial_assertion: pass
+      operator_scaffolding: pass
+      independence: pass
+      fixture_honesty: pass
+      prose_only_honesty: n/a
+      negative_cases: n/a
+    notes: "4 events subcommands asserted"
+
+  - intent_id: sgx-functional-007
+    test_file: tests/help_version_test.go
+    test_name: Test_sgx_functional_007_holdouts_help
+    checks:
+      maps_to_intent: pass
+      non_trivial_assertion: pass
+      operator_scaffolding: pass
+      independence: pass
+      fixture_honesty: pass
+      prose_only_honesty: n/a
+      negative_cases: n/a
+    notes: "3 holdouts subcommands asserted"
+
+  - intent_id: sgx-functional-008
+    test_file: tests/help_version_test.go
+    test_name: Test_sgx_functional_008_layers_help
+    checks:
+      maps_to_intent: pass
+      non_trivial_assertion: pass
+      operator_scaffolding: pass
+      independence: pass
+      fixture_honesty: pass
+      prose_only_honesty: n/a
+      negative_cases: n/a
+    notes: "3 layers subcommands asserted"
+
+  - intent_id: sgx-functional-009
+    test_file: tests/help_version_test.go
+    test_name: Test_sgx_functional_009_segments_help
+    checks:
+      maps_to_intent: pass
+      non_trivial_assertion: pass
+      operator_scaffolding: pass
+      independence: pass
+      fixture_honesty: pass
+      prose_only_honesty: n/a
+      negative_cases: n/a
+    notes: "2 segments subcommands asserted"
+
+  - intent_id: sgx-functional-010
+    test_file: tests/help_version_test.go
+    test_name: Test_sgx_functional_010_config_help
+    checks:
+      maps_to_intent: pass
+      non_trivial_assertion: pass
+      operator_scaffolding: pass
+      independence: pass
+      fixture_honesty: pass
+      prose_only_honesty: n/a
+      negative_cases: n/a
+    notes: "5 config subcommands asserted"
+
+  # ── exit codes (3) ────────────────────────────────────────────────────
+  - intent_id: sgx-functional-011
+    test_file: tests/exit_codes_test.go
+    test_name: Test_sgx_functional_011_unknown_command_exits_3
+    checks:
+      maps_to_intent: pass
+      non_trivial_assertion: pass
+      operator_scaffolding: pass
+      independence: pass
+      fixture_honesty: pass
+      prose_only_honesty: n/a
+      negative_cases: n/a
+    notes: "passes an unknown command, asserts exit 3 + 'unknown command' on stderr; honors sgx's swapped exit-code semantics"
+
+  - intent_id: sgx-functional-012
+    test_file: tests/exit_codes_test.go
+    test_name: Test_sgx_functional_012_missing_auth_exits_2
+    checks:
+      maps_to_intent: pass
+      non_trivial_assertion: pass
+      operator_scaffolding: pass
+      independence: pass
+      fixture_honesty: pass
+      prose_only_honesty: n/a
+      negative_cases: pass
+    notes: "scaffolds requires_auth fully — no creds (exit 2), valid creds (exit 0), bad creds (exit 2 with distinct status_code); fake server uses realistic Statsig envelope shape"
+
+  - intent_id: sgx-functional-013
+    test_file: tests/exit_codes_test.go
+    test_name: Test_sgx_functional_013_api_error_exits_1
+    checks:
+      maps_to_intent: pass
+      non_trivial_assertion: pass
+      operator_scaffolding: pass
+      independence: pass
+      fixture_honesty: pass
+      prose_only_honesty: n/a
+      negative_cases: n/a
+    notes: "500 from fake server → exit 1, error envelope, stderr 'Error' line; honors sgx's spec mapping"
+
+  # ── required args (26: 014-039) ───────────────────────────────────────
+  - intent_id: sgx-functional-014
+    test_file: tests/required_args_test.go
+    test_name: Test_sgx_functional_014_experiments_get_requires_id
+    checks:
+      maps_to_intent: pass
+      non_trivial_assertion: pass
+      operator_scaffolding: pass
+      independence: pass
+      fixture_honesty: pass
+      prose_only_honesty: n/a
+      negative_cases: n/a
+    notes: "runMissingArg scaffold; asserts exit 3 + non-empty stderr"
+
+  - intent_id: sgx-functional-015
+    test_file: tests/required_args_test.go
+    test_name: Test_sgx_functional_015_experiments_context_requires_id
+    checks:
+      maps_to_intent: pass
+      non_trivial_assertion: pass
+      operator_scaffolding: pass
+      independence: pass
+      fixture_honesty: pass
+      prose_only_honesty: n/a
+      negative_cases: n/a
+    notes: "runMissingArg scaffold"
+
+  - intent_id: sgx-functional-016
+    test_file: tests/required_args_test.go
+    test_name: Test_sgx_functional_016_experiments_pulse_requires_id
+    checks:
+      maps_to_intent: pass
+      non_trivial_assertion: pass
+      operator_scaffolding: pass
+      independence: pass
+      fixture_honesty: pass
+      prose_only_honesty: n/a
+      negative_cases: n/a
+    notes: "runMissingArg scaffold"
+
+  - intent_id: sgx-functional-017
+    test_file: tests/required_args_test.go
+    test_name: Test_sgx_functional_017_experiments_inspect_requires_id
+    checks:
+      maps_to_intent: pass
+      non_trivial_assertion: pass
+      operator_scaffolding: pass
+      independence: pass
+      fixture_honesty: pass
+      prose_only_honesty: n/a
+      negative_cases: n/a
+    notes: "runMissingArg scaffold"
+
+  - intent_id: sgx-functional-018
+    test_file: tests/required_args_test.go
+    test_name: Test_sgx_functional_018_experiments_exposures_requires_id
+    checks:
+      maps_to_intent: pass
+      non_trivial_assertion: pass
+      operator_scaffolding: pass
+      independence: pass
+      fixture_honesty: pass
+      prose_only_honesty: n/a
+      negative_cases: n/a
+    notes: "runMissingArg scaffold"
+
+  - intent_id: sgx-functional-019
+    test_file: tests/required_args_test.go
+    test_name: Test_sgx_functional_019_experiments_versions_requires_id
+    checks:
+      maps_to_intent: pass
+      non_trivial_assertion: pass
+      operator_scaffolding: pass
+      independence: pass
+      fixture_honesty: pass
+      prose_only_honesty: n/a
+      negative_cases: n/a
+    notes: "runMissingArg scaffold"
+
+  - intent_id: sgx-functional-020
+    test_file: tests/required_args_test.go
+    test_name: Test_sgx_functional_020_experiments_overrides_requires_id
+    checks:
+      maps_to_intent: pass
+      non_trivial_assertion: pass
+      operator_scaffolding: pass
+      independence: pass
+      fixture_honesty: pass
+      prose_only_honesty: n/a
+      negative_cases: n/a
+    notes: "runMissingArg scaffold"
+
+  - intent_id: sgx-functional-021
+    test_file: tests/required_args_test.go
+    test_name: Test_sgx_functional_021_gates_get_requires_id
+    checks:
+      maps_to_intent: pass
+      non_trivial_assertion: pass
+      operator_scaffolding: pass
+      independence: pass
+      fixture_honesty: pass
+      prose_only_honesty: n/a
+      negative_cases: n/a
+    notes: "runMissingArg scaffold"
+
+  - intent_id: sgx-functional-022
+    test_file: tests/required_args_test.go
+    test_name: Test_sgx_functional_022_gates_rules_requires_id
+    checks:
+      maps_to_intent: pass
+      non_trivial_assertion: pass
+      operator_scaffolding: pass
+      independence: pass
+      fixture_honesty: pass
+      prose_only_honesty: n/a
+      negative_cases: n/a
+    notes: "runMissingArg scaffold"
+
+  - intent_id: sgx-functional-023
+    test_file: tests/required_args_test.go
+    test_name: Test_sgx_functional_023_gates_checks_requires_id
+    checks:
+      maps_to_intent: pass
+      non_trivial_assertion: pass
+      operator_scaffolding: pass
+      independence: pass
+      fixture_honesty: pass
+      prose_only_honesty: n/a
+      negative_cases: n/a
+    notes: "runMissingArg scaffold"
+
+  - intent_id: sgx-functional-024
+    test_file: tests/required_args_test.go
+    test_name: Test_sgx_functional_024_gates_pulse_requires_two_ids
+    checks:
+      maps_to_intent: pass
+      non_trivial_assertion: pass
+      operator_scaffolding: pass
+      independence: pass
+      fixture_honesty: pass
+      prose_only_honesty: n/a
+      negative_cases: pass
+    notes: "two-arg case: tests both no-args AND one-arg case (only-gate-id) — explicitly covers ExactArgs(2)"
+
+  - intent_id: sgx-functional-025
+    test_file: tests/required_args_test.go
+    test_name: Test_sgx_functional_025_gates_refs_requires_id
+    checks:
+      maps_to_intent: pass
+      non_trivial_assertion: pass
+      operator_scaffolding: pass
+      independence: pass
+      fixture_honesty: pass
+      prose_only_honesty: n/a
+      negative_cases: n/a
+    notes: "runMissingArg scaffold"
+
+  - intent_id: sgx-functional-026
+    test_file: tests/required_args_test.go
+    test_name: Test_sgx_functional_026_metrics_get_requires_id
+    checks:
+      maps_to_intent: pass
+      non_trivial_assertion: pass
+      operator_scaffolding: pass
+      independence: pass
+      fixture_honesty: pass
+      prose_only_honesty: n/a
+      negative_cases: n/a
+    notes: "runMissingArg scaffold"
+
+  - intent_id: sgx-functional-027
+    test_file: tests/required_args_test.go
+    test_name: Test_sgx_functional_027_metrics_value_requires_id
+    checks:
+      maps_to_intent: pass
+      non_trivial_assertion: pass
+      operator_scaffolding: pass
+      independence: pass
+      fixture_honesty: pass
+      prose_only_honesty: n/a
+      negative_cases: n/a
+    notes: "runMissingArg scaffold"
+
+  - intent_id: sgx-functional-028
+    test_file: tests/required_args_test.go
+    test_name: Test_sgx_functional_028_metrics_experiments_requires_id
+    checks:
+      maps_to_intent: pass
+      non_trivial_assertion: pass
+      operator_scaffolding: pass
+      independence: pass
+      fixture_honesty: pass
+      prose_only_honesty: n/a
+      negative_cases: n/a
+    notes: "runMissingArg scaffold"
+
+  - intent_id: sgx-functional-029
+    test_file: tests/required_args_test.go
+    test_name: Test_sgx_functional_029_metrics_sql_requires_id
+    checks:
+      maps_to_intent: pass
+      non_trivial_assertion: pass
+      operator_scaffolding: pass
+      independence: pass
+      fixture_honesty: pass
+      prose_only_honesty: n/a
+      negative_cases: n/a
+    notes: "runMissingArg scaffold"
+
+  - intent_id: sgx-functional-030
+    test_file: tests/required_args_test.go
+    test_name: Test_sgx_functional_030_events_get_requires_name
+    checks:
+      maps_to_intent: pass
+      non_trivial_assertion: pass
+      operator_scaffolding: pass
+      independence: pass
+      fixture_honesty: pass
+      prose_only_honesty: n/a
+      negative_cases: n/a
+    notes: "runMissingArg scaffold (arg name='name')"
+
+  - intent_id: sgx-functional-031
+    test_file: tests/required_args_test.go
+    test_name: Test_sgx_functional_031_events_metrics_requires_name
+    checks:
+      maps_to_intent: pass
+      non_trivial_assertion: pass
+      operator_scaffolding: pass
+      independence: pass
+      fixture_honesty: pass
+      prose_only_honesty: n/a
+      negative_cases: n/a
+    notes: "runMissingArg scaffold"
+
+  - intent_id: sgx-functional-032
+    test_file: tests/required_args_test.go
+    test_name: Test_sgx_functional_032_holdouts_get_requires_id
+    checks:
+      maps_to_intent: pass
+      non_trivial_assertion: pass
+      operator_scaffolding: pass
+      independence: pass
+      fixture_honesty: pass
+      prose_only_honesty: n/a
+      negative_cases: n/a
+    notes: "runMissingArg scaffold"
+
+  - intent_id: sgx-functional-033
+    test_file: tests/required_args_test.go
+    test_name: Test_sgx_functional_033_holdouts_pulse_requires_id
+    checks:
+      maps_to_intent: pass
+      non_trivial_assertion: pass
+      operator_scaffolding: pass
+      independence: pass
+      fixture_honesty: pass
+      prose_only_honesty: n/a
+      negative_cases: n/a
+    notes: "runMissingArg scaffold"
+
+  - intent_id: sgx-functional-034
+    test_file: tests/required_args_test.go
+    test_name: Test_sgx_functional_034_layers_get_requires_id
+    checks:
+      maps_to_intent: pass
+      non_trivial_assertion: pass
+      operator_scaffolding: pass
+      independence: pass
+      fixture_honesty: pass
+      prose_only_honesty: n/a
+      negative_cases: n/a
+    notes: "runMissingArg scaffold"
+
+  - intent_id: sgx-functional-035
+    test_file: tests/required_args_test.go
+    test_name: Test_sgx_functional_035_layers_experiments_requires_id
+    checks:
+      maps_to_intent: pass
+      non_trivial_assertion: pass
+      operator_scaffolding: pass
+      independence: pass
+      fixture_honesty: pass
+      prose_only_honesty: n/a
+      negative_cases: n/a
+    notes: "runMissingArg scaffold"
+
+  - intent_id: sgx-functional-036
+    test_file: tests/required_args_test.go
+    test_name: Test_sgx_functional_036_segments_get_requires_id
+    checks:
+      maps_to_intent: pass
+      non_trivial_assertion: pass
+      operator_scaffolding: pass
+      independence: pass
+      fixture_honesty: pass
+      prose_only_honesty: n/a
+      negative_cases: n/a
+    notes: "runMissingArg scaffold"
+
+  - intent_id: sgx-functional-037
+    test_file: tests/required_args_test.go
+    test_name: Test_sgx_functional_037_config_add_requires_name
+    checks:
+      maps_to_intent: pass
+      non_trivial_assertion: pass
+      operator_scaffolding: pass
+      independence: pass
+      fixture_honesty: pass
+      prose_only_honesty: n/a
+      negative_cases: n/a
+    notes: "runMissingArg scaffold"
+
+  - intent_id: sgx-functional-038
+    test_file: tests/required_args_test.go
+    test_name: Test_sgx_functional_038_config_remove_requires_name
+    checks:
+      maps_to_intent: pass
+      non_trivial_assertion: pass
+      operator_scaffolding: pass
+      independence: pass
+      fixture_honesty: pass
+      prose_only_honesty: n/a
+      negative_cases: pass
+    notes: "covers BOTH missing-name AND nonexistent-project paths (the intent's secondary 'error if project does not exist' clause)"
+
+  - intent_id: sgx-functional-039
+    test_file: tests/required_args_test.go
+    test_name: Test_sgx_functional_039_config_use_requires_name
+    checks:
+      maps_to_intent: pass
+      non_trivial_assertion: pass
+      operator_scaffolding: pass
+      independence: pass
+      fixture_honesty: pass
+      prose_only_honesty: n/a
+      negative_cases: pass
+    notes: "covers both missing-name and nonexistent-project paths"
+
+  # ── pagination (6: 040-045) ───────────────────────────────────────────
+  - intent_id: sgx-functional-040
+    test_file: tests/pagination_test.go
+    test_name: Test_sgx_functional_040_experiments_list_paginates
+    checks:
+      maps_to_intent: pass
+      non_trivial_assertion: pass
+      operator_scaffolding: pass
+      independence: pass
+      fixture_honesty: pass
+      prose_only_honesty: n/a
+      negative_cases: n/a
+    notes: "twoPageHandler returns page1+nextPage, page2 with no nextPage; asserts merged data has entries; produces(json) scaffold via assertSuccessEnvelope + assertStdoutIsValidJSON"
+
+  - intent_id: sgx-functional-041
+    test_file: tests/pagination_test.go
+    test_name: Test_sgx_functional_041_experiments_versions_paginates
+    checks:
+      maps_to_intent: pass
+      non_trivial_assertion: pass
+      operator_scaffolding: pass
+      independence: pass
+      fixture_honesty: pass
+      prose_only_honesty: n/a
+      negative_cases: n/a
+    notes: "same scaffold; uses 'exp-123' arg for versions endpoint"
+
+  - intent_id: sgx-functional-042
+    test_file: tests/pagination_test.go
+    test_name: Test_sgx_functional_042_gates_list_paginates
+    checks:
+      maps_to_intent: pass
+      non_trivial_assertion: pass
+      operator_scaffolding: pass
+      independence: pass
+      fixture_honesty: pass
+      prose_only_honesty: n/a
+      negative_cases: n/a
+    notes: "twoPageHandler scaffold"
+
+  - intent_id: sgx-functional-043
+    test_file: tests/pagination_test.go
+    test_name: Test_sgx_functional_043_metrics_list_paginates
+    checks:
+      maps_to_intent: pass
+      non_trivial_assertion: pass
+      operator_scaffolding: pass
+      independence: pass
+      fixture_honesty: pass
+      prose_only_honesty: n/a
+      negative_cases: n/a
+    notes: "twoPageHandler scaffold"
+
+  - intent_id: sgx-functional-044
+    test_file: tests/pagination_test.go
+    test_name: Test_sgx_functional_044_metrics_values_paginates
+    checks:
+      maps_to_intent: pass
+      non_trivial_assertion: pass
+      operator_scaffolding: pass
+      independence: pass
+      fixture_honesty: pass
+      prose_only_honesty: n/a
+      negative_cases: n/a
+    notes: "twoPageHandler scaffold"
+
+  - intent_id: sgx-functional-045
+    test_file: tests/pagination_test.go
+    test_name: Test_sgx_functional_045_segments_list_paginates
+    checks:
+      maps_to_intent: pass
+      non_trivial_assertion: pass
+      operator_scaffolding: pass
+      independence: pass
+      fixture_honesty: pass
+      prose_only_honesty: n/a
+      negative_cases: n/a
+    notes: "twoPageHandler scaffold"
+
+  # ── method+path (30: 046-075) ─────────────────────────────────────────
+  - intent_id: sgx-functional-046
+    test_file: tests/experiments_test.go
+    test_name: Test_sgx_functional_046_experiments_list_method_path
+    checks:
+      maps_to_intent: pass
+      non_trivial_assertion: pass
+      operator_scaffolding: pass
+      independence: pass
+      fixture_honesty: pass
+      prose_only_honesty: n/a
+      negative_cases: n/a
+    notes: "runMethodPath: header check (requires_auth), route capture (GET /console/v1/experiments), envelope assertion (produces(json))"
+
+  - intent_id: sgx-functional-047
+    test_file: tests/experiments_test.go
+    test_name: Test_sgx_functional_047_experiments_get_method_path
+    checks:
+      maps_to_intent: pass
+      non_trivial_assertion: pass
+      operator_scaffolding: pass
+      independence: pass
+      fixture_honesty: pass
+      prose_only_honesty: n/a
+      negative_cases: n/a
+    notes: "runMethodPath with exp-abc; asserts path substitution"
+
+  - intent_id: sgx-functional-048
+    test_file: tests/experiments_test.go
+    test_name: Test_sgx_functional_048_experiments_context_method_path
+    checks:
+      maps_to_intent: pass
+      non_trivial_assertion: pass
+      operator_scaffolding: pass
+      independence: pass
+      fixture_honesty: pass
+      prose_only_honesty: n/a
+      negative_cases: n/a
+    notes: "runMethodPath; context sub-resource"
+
+  - intent_id: sgx-functional-049
+    test_file: tests/experiments_test.go
+    test_name: Test_sgx_functional_049_experiments_pulse_method_path
+    checks:
+      maps_to_intent: pass
+      non_trivial_assertion: pass
+      operator_scaffolding: pass
+      independence: pass
+      fixture_honesty: pass
+      prose_only_honesty: n/a
+      negative_cases: n/a
+    notes: "custom handler exercises auto-resolution: experiments/{id} returns controlGroupID + groups; pulse endpoint hit verified — realistic Statsig shape, not gamed"
+
+  - intent_id: sgx-functional-050
+    test_file: tests/experiments_test.go
+    test_name: Test_sgx_functional_050_experiments_exposures_method_path
+    checks:
+      maps_to_intent: pass
+      non_trivial_assertion: pass
+      operator_scaffolding: pass
+      independence: pass
+      fixture_honesty: pass
+      prose_only_honesty: n/a
+      negative_cases: n/a
+    notes: "runMethodPath; cumulative_exposures path"
+
+  - intent_id: sgx-functional-051
+    test_file: tests/experiments_test.go
+    test_name: Test_sgx_functional_051_experiments_versions_method_path
+    checks:
+      maps_to_intent: pass
+      non_trivial_assertion: pass
+      operator_scaffolding: pass
+      independence: pass
+      fixture_honesty: pass
+      prose_only_honesty: n/a
+      negative_cases: n/a
+    notes: "runMethodPath; versions sub-resource"
+
+  - intent_id: sgx-functional-052
+    test_file: tests/experiments_test.go
+    test_name: Test_sgx_functional_052_experiments_overrides_method_path
+    checks:
+      maps_to_intent: pass
+      non_trivial_assertion: pass
+      operator_scaffolding: pass
+      independence: pass
+      fixture_honesty: pass
+      prose_only_honesty: n/a
+      negative_cases: n/a
+    notes: "runMethodPath; overrides sub-resource"
+
+  - intent_id: sgx-functional-053
+    test_file: tests/gates_test.go
+    test_name: Test_sgx_functional_053_gates_list_method_path
+    checks:
+      maps_to_intent: pass
+      non_trivial_assertion: pass
+      operator_scaffolding: pass
+      independence: pass
+      fixture_honesty: pass
+      prose_only_honesty: n/a
+      negative_cases: n/a
+    notes: "runMethodPath; gates list endpoint"
+
+  - intent_id: sgx-functional-054
+    test_file: tests/gates_test.go
+    test_name: Test_sgx_functional_054_gates_get_method_path
+    checks:
+      maps_to_intent: pass
+      non_trivial_assertion: pass
+      operator_scaffolding: pass
+      independence: pass
+      fixture_honesty: pass
+      prose_only_honesty: n/a
+      negative_cases: n/a
+    notes: "runMethodPath; gates/{id}"
+
+  - intent_id: sgx-functional-055
+    test_file: tests/gates_test.go
+    test_name: Test_sgx_functional_055_gates_rules_method_path
+    checks:
+      maps_to_intent: pass
+      non_trivial_assertion: pass
+      operator_scaffolding: pass
+      independence: pass
+      fixture_honesty: pass
+      prose_only_honesty: n/a
+      negative_cases: n/a
+    notes: "runMethodPath; gates/{id}/rules"
+
+  - intent_id: sgx-functional-056
+    test_file: tests/gates_test.go
+    test_name: Test_sgx_functional_056_gates_checks_method_path
+    checks:
+      maps_to_intent: pass
+      non_trivial_assertion: pass
+      operator_scaffolding: pass
+      independence: pass
+      fixture_honesty: pass
+      prose_only_honesty: n/a
+      negative_cases: n/a
+    notes: "runMethodPath; gates/{id}/checks"
+
+  - intent_id: sgx-functional-057
+    test_file: tests/gates_test.go
+    test_name: Test_sgx_functional_057_gates_pulse_method_path
+    checks:
+      maps_to_intent: pass
+      non_trivial_assertion: pass
+      operator_scaffolding: pass
+      independence: pass
+      fixture_honesty: pass
+      prose_only_honesty: n/a
+      negative_cases: n/a
+    notes: "runMethodPath; two path-params (gate-abc, rule-xyz) substituted correctly"
+
+  - intent_id: sgx-functional-058
+    test_file: tests/metrics_test.go
+    test_name: Test_sgx_functional_058_metrics_list_method_path
+    checks:
+      maps_to_intent: pass
+      non_trivial_assertion: pass
+      operator_scaffolding: pass
+      independence: pass
+      fixture_honesty: pass
+      prose_only_honesty: n/a
+      negative_cases: n/a
+    notes: "runMethodPath; the /metrics/list path (not /metrics)"
+
+  - intent_id: sgx-functional-059
+    test_file: tests/metrics_test.go
+    test_name: Test_sgx_functional_059_metrics_get_method_path
+    checks:
+      maps_to_intent: pass
+      non_trivial_assertion: pass
+      operator_scaffolding: pass
+      independence: pass
+      fixture_honesty: pass
+      prose_only_honesty: n/a
+      negative_cases: pass
+    notes: "custom handler checks LITERAL :: in path AND verifies %3A%3A doesn't appear — positive + negative assertion"
+
+  - intent_id: sgx-functional-060
+    test_file: tests/metrics_test.go
+    test_name: Test_sgx_functional_060_metrics_value_method_path
+    checks:
+      maps_to_intent: pass
+      non_trivial_assertion: pass
+      operator_scaffolding: pass
+      independence: pass
+      fixture_honesty: pass
+      prose_only_honesty: n/a
+      negative_cases: pass
+    notes: "tests divergent query-param path: asserts /console/v1/metrics base (NOT /metrics/{id}) AND ?id= query — both positive and negative"
+
+  - intent_id: sgx-functional-061
+    test_file: tests/metrics_test.go
+    test_name: Test_sgx_functional_061_metrics_values_method_path
+    checks:
+      maps_to_intent: pass
+      non_trivial_assertion: pass
+      operator_scaffolding: pass
+      independence: pass
+      fixture_honesty: pass
+      prose_only_honesty: n/a
+      negative_cases: n/a
+    notes: "runMethodPath; /metrics/values endpoint"
+
+  - intent_id: sgx-functional-062
+    test_file: tests/metrics_test.go
+    test_name: Test_sgx_functional_062_metrics_experiments_method_path
+    checks:
+      maps_to_intent: pass
+      non_trivial_assertion: pass
+      operator_scaffolding: pass
+      independence: pass
+      fixture_honesty: pass
+      prose_only_honesty: n/a
+      negative_cases: n/a
+    notes: "runMethodPath; literal :: in path-param"
+
+  - intent_id: sgx-functional-063
+    test_file: tests/metrics_test.go
+    test_name: Test_sgx_functional_063_metrics_sql_method_path
+    checks:
+      maps_to_intent: pass
+      non_trivial_assertion: pass
+      operator_scaffolding: pass
+      independence: pass
+      fixture_honesty: pass
+      prose_only_honesty: n/a
+      negative_cases: n/a
+    notes: "runMethodPath; literal :: in path-param"
+
+  - intent_id: sgx-functional-064
+    test_file: tests/metrics_test.go
+    test_name: Test_sgx_functional_064_metrics_sources_method_path
+    checks:
+      maps_to_intent: pass
+      non_trivial_assertion: pass
+      operator_scaffolding: pass
+      independence: pass
+      fixture_honesty: pass
+      prose_only_honesty: n/a
+      negative_cases: n/a
+    notes: "runMethodPath; metric_source/list path"
+
+  - intent_id: sgx-functional-065
+    test_file: tests/events_test.go
+    test_name: Test_sgx_functional_065_events_list_method_path
+    checks:
+      maps_to_intent: pass
+      non_trivial_assertion: pass
+      operator_scaffolding: pass
+      independence: pass
+      fixture_honesty: pass
+      prose_only_honesty: n/a
+      negative_cases: pass
+    notes: "custom handler counts calls — response includes nextPage but test asserts exactly 1 call, verifying NO auto-pagination per spec"
+
+  - intent_id: sgx-functional-066
+    test_file: tests/events_test.go
+    test_name: Test_sgx_functional_066_events_get_method_path
+    checks:
+      maps_to_intent: pass
+      non_trivial_assertion: pass
+      operator_scaffolding: pass
+      independence: pass
+      fixture_honesty: pass
+      prose_only_honesty: n/a
+      negative_cases: n/a
+    notes: "runMethodPath; events/{name} (not id)"
+
+  - intent_id: sgx-functional-067
+    test_file: tests/events_test.go
+    test_name: Test_sgx_functional_067_events_metrics_method_path
+    checks:
+      maps_to_intent: pass
+      non_trivial_assertion: pass
+      operator_scaffolding: pass
+      independence: pass
+      fixture_honesty: pass
+      prose_only_honesty: n/a
+      negative_cases: n/a
+    notes: "runMethodPath; events/{name}/metrics"
+
+  - intent_id: sgx-functional-068
+    test_file: tests/holdouts_layers_segments_test.go
+    test_name: Test_sgx_functional_068_holdouts_list_method_path
+    checks:
+      maps_to_intent: pass
+      non_trivial_assertion: pass
+      operator_scaffolding: pass
+      independence: pass
+      fixture_honesty: pass
+      prose_only_honesty: n/a
+      negative_cases: pass
+    notes: "asserts NO auto-pagination via call counter; nextPage in response is ignored"
+
+  - intent_id: sgx-functional-069
+    test_file: tests/holdouts_layers_segments_test.go
+    test_name: Test_sgx_functional_069_holdouts_get_method_path
+    checks:
+      maps_to_intent: pass
+      non_trivial_assertion: pass
+      operator_scaffolding: pass
+      independence: pass
+      fixture_honesty: pass
+      prose_only_honesty: n/a
+      negative_cases: n/a
+    notes: "runMethodPath; holdouts/{id}"
+
+  - intent_id: sgx-functional-070
+    test_file: tests/holdouts_layers_segments_test.go
+    test_name: Test_sgx_functional_070_holdouts_pulse_method_path
+    checks:
+      maps_to_intent: pass
+      non_trivial_assertion: pass
+      operator_scaffolding: pass
+      independence: pass
+      fixture_honesty: pass
+      prose_only_honesty: n/a
+      negative_cases: n/a
+    notes: "runMethodPath; holdouts/{id}/pulse_results"
+
+  - intent_id: sgx-functional-071
+    test_file: tests/holdouts_layers_segments_test.go
+    test_name: Test_sgx_functional_071_layers_list_method_path
+    checks:
+      maps_to_intent: pass
+      non_trivial_assertion: pass
+      operator_scaffolding: pass
+      independence: pass
+      fixture_honesty: pass
+      prose_only_honesty: n/a
+      negative_cases: pass
+    notes: "asserts NO auto-pagination via call counter"
+
+  - intent_id: sgx-functional-072
+    test_file: tests/holdouts_layers_segments_test.go
+    test_name: Test_sgx_functional_072_layers_get_method_path
+    checks:
+      maps_to_intent: pass
+      non_trivial_assertion: pass
+      operator_scaffolding: pass
+      independence: pass
+      fixture_honesty: pass
+      prose_only_honesty: n/a
+      negative_cases: n/a
+    notes: "runMethodPath; layers/{id}"
+
+  - intent_id: sgx-functional-073
+    test_file: tests/holdouts_layers_segments_test.go
+    test_name: Test_sgx_functional_073_layers_experiments_method_path
+    checks:
+      maps_to_intent: pass
+      non_trivial_assertion: pass
+      operator_scaffolding: pass
+      independence: pass
+      fixture_honesty: pass
+      prose_only_honesty: n/a
+      negative_cases: n/a
+    notes: "runMethodPath; layers/{id}/experiments"
+
+  - intent_id: sgx-functional-074
+    test_file: tests/holdouts_layers_segments_test.go
+    test_name: Test_sgx_functional_074_segments_list_method_path
+    checks:
+      maps_to_intent: pass
+      non_trivial_assertion: pass
+      operator_scaffolding: pass
+      independence: pass
+      fixture_honesty: pass
+      prose_only_honesty: n/a
+      negative_cases: n/a
+    notes: "runMethodPath; segments list endpoint"
+
+  - intent_id: sgx-functional-075
+    test_file: tests/holdouts_layers_segments_test.go
+    test_name: Test_sgx_functional_075_segments_get_method_path
+    checks:
+      maps_to_intent: pass
+      non_trivial_assertion: pass
+      operator_scaffolding: pass
+      independence: pass
+      fixture_honesty: pass
+      prose_only_honesty: n/a
+      negative_cases: n/a
+    notes: "runMethodPath; segments/{id}"
+
+  # ── flags (10: 076-085) ───────────────────────────────────────────────
+  - intent_id: sgx-functional-076
+    test_file: tests/experiments_test.go
+    test_name: Test_sgx_functional_076_experiments_list_flags
+    checks:
+      maps_to_intent: pass
+      non_trivial_assertion: pass
+      operator_scaffolding: pass
+      independence: pass
+      fixture_honesty: pass
+      prose_only_honesty: n/a
+      negative_cases: pass
+    notes: "asserts every declared flag appears in --help AND unknown flag exits 3"
+
+  - intent_id: sgx-functional-077
+    test_file: tests/experiments_test.go
+    test_name: Test_sgx_functional_077_experiments_pulse_flags
+    checks:
+      maps_to_intent: pass
+      non_trivial_assertion: pass
+      operator_scaffolding: pass
+      independence: pass
+      fixture_honesty: pass
+      prose_only_honesty: n/a
+      negative_cases: pass
+    notes: "asserts all 11 pulse flags in --help + unknown flag rejected"
+
+  - intent_id: sgx-functional-078
+    test_file: tests/gates_test.go
+    test_name: Test_sgx_functional_078_gates_list_flags
+    checks:
+      maps_to_intent: pass
+      non_trivial_assertion: pass
+      operator_scaffolding: pass
+      independence: pass
+      fixture_honesty: pass
+      prose_only_honesty: n/a
+      negative_cases: pass
+    notes: "asserts 5 flags in --help + unknown flag rejected"
+
+  - intent_id: sgx-functional-079
+    test_file: tests/gates_test.go
+    test_name: Test_sgx_functional_079_gates_pulse_flags
+    checks:
+      maps_to_intent: pass
+      non_trivial_assertion: pass
+      operator_scaffolding: pass
+      independence: pass
+      fixture_honesty: pass
+      prose_only_honesty: n/a
+      negative_cases: pass
+    notes: "asserts 2 flags in --help + unknown flag rejected"
+
+  - intent_id: sgx-functional-080
+    test_file: tests/metrics_test.go
+    test_name: Test_sgx_functional_080_metrics_list_flags
+    checks:
+      maps_to_intent: pass
+      non_trivial_assertion: pass
+      operator_scaffolding: pass
+      independence: pass
+      fixture_honesty: pass
+      prose_only_honesty: n/a
+      negative_cases: pass
+    notes: "asserts 2 flags in --help + unknown flag rejected"
+
+  - intent_id: sgx-functional-081
+    test_file: tests/metrics_test.go
+    test_name: Test_sgx_functional_081_metrics_value_flags
+    checks:
+      maps_to_intent: pass
+      non_trivial_assertion: pass
+      operator_scaffolding: pass
+      independence: pass
+      fixture_honesty: pass
+      prose_only_honesty: n/a
+      negative_cases: pass
+    notes: "asserts --date in --help + unknown flag rejected"
+
+  - intent_id: sgx-functional-082
+    test_file: tests/metrics_test.go
+    test_name: Test_sgx_functional_082_metrics_values_flags
+    checks:
+      maps_to_intent: pass
+      non_trivial_assertion: pass
+      operator_scaffolding: pass
+      independence: pass
+      fixture_honesty: pass
+      prose_only_honesty: n/a
+      negative_cases: pass
+    notes: "asserts 3 flags in --help + unknown flag rejected"
+
+  - intent_id: sgx-functional-083
+    test_file: tests/events_test.go
+    test_name: Test_sgx_functional_083_events_list_flags
+    checks:
+      maps_to_intent: pass
+      non_trivial_assertion: pass
+      operator_scaffolding: pass
+      independence: pass
+      fixture_honesty: pass
+      prose_only_honesty: n/a
+      negative_cases: pass
+    notes: "asserts 3 flags in --help + unknown flag rejected"
+
+  - intent_id: sgx-functional-084
+    test_file: tests/holdouts_layers_segments_test.go
+    test_name: Test_sgx_functional_084_holdouts_pulse_flags
+    checks:
+      maps_to_intent: pass
+      non_trivial_assertion: pass
+      operator_scaffolding: pass
+      independence: pass
+      fixture_honesty: pass
+      prose_only_honesty: n/a
+      negative_cases: pass
+    notes: "asserts 2 flags in --help + unknown flag rejected"
+
+  - intent_id: sgx-functional-085
+    test_file: tests/config_test.go
+    test_name: Test_sgx_functional_085_config_add_flags
+    checks:
+      maps_to_intent: pass
+      non_trivial_assertion: pass
+      operator_scaffolding: pass
+      independence: pass
+      fixture_honesty: pass
+      prose_only_honesty: n/a
+      negative_cases: pass
+    notes: "covers flag-in-help, unknown-flag-rejected, AND required-flag-missing — three distinct assertions"
+
+  # ── global cross-cutting (5: 086-090) ─────────────────────────────────
+  - intent_id: sgx-functional-086
+    test_file: tests/global_test.go
+    test_name: Test_sgx_functional_086_auth_scheme_credential_chain
+    checks:
+      maps_to_intent: pass
+      non_trivial_assertion: pass
+      operator_scaffolding: pass
+      independence: pass
+      fixture_honesty: pass
+      prose_only_honesty: n/a
+      negative_cases: pass
+    notes: "exercises 3 chain branches (flag wins over env, env-only, no-creds-exits-2) + asserts STATSIG-API-VERSION header = 20240601; realistic"
+
+  - intent_id: sgx-functional-087
+    test_file: tests/global_test.go
+    test_name: Test_sgx_functional_087_output_default_is_json
+    checks:
+      maps_to_intent: pass
+      non_trivial_assertion: pass
+      operator_scaffolding: pass
+      independence: pass
+      fixture_honesty: pass
+      prose_only_honesty: n/a
+      negative_cases: flagged
+    notes: "covers the pipe default (json) via test-harness pipe; TTY-default path is not exercised (test cannot easily force TTY)"
+
+  - intent_id: sgx-functional-088
+    test_file: tests/global_test.go
+    test_name: Test_sgx_functional_088_config_load_semantics
+    checks:
+      maps_to_intent: pass
+      non_trivial_assertion: pass
+      operator_scaffolding: pass
+      independence: pass
+      fixture_honesty: pass
+      prose_only_honesty: n/a
+      negative_cases: pass
+    notes: "covers missing-config-no-crash, dir 0700, file 0600, legacy flat-config readability — four distinct sub-assertions all map to the intent prose"
+
+  - intent_id: sgx-functional-089
+    test_file: tests/global_test.go
+    test_name: Test_sgx_functional_089_json_format
+    checks:
+      maps_to_intent: pass
+      non_trivial_assertion: pass
+      operator_scaffolding: pass
+      independence: pass
+      fixture_honesty: pass
+      prose_only_honesty: n/a
+      negative_cases: n/a
+    notes: "version --format json → parses, envelope shape correct, stdout is pure JSON"
+
+  - intent_id: sgx-functional-090
+    test_file: tests/global_test.go
+    test_name: Test_sgx_functional_090_output_formats
+    checks:
+      maps_to_intent: pass
+      non_trivial_assertion: pass
+      operator_scaffolding: pass
+      independence: pass
+      fixture_honesty: pass
+      prose_only_honesty: n/a
+      negative_cases: pass
+    notes: "tests positive (json, compact selectable + exit 0) AND negative (yaml → exit 3 + stderr); does not test 'table' fallback (silent fallback for unwired commands)"
+
+  # ── performance (advisory, 2) ─────────────────────────────────────────
+  - intent_id: sgx-performance-001
+    test_file: tests/perf_security_test.go
+    test_name: Test_sgx_performance_001_binary_size
+    checks:
+      maps_to_intent: pass
+      non_trivial_assertion: pass
+      operator_scaffolding: n/a
+      independence: pass
+      fixture_honesty: pass
+      prose_only_honesty: pass
+      negative_cases: n/a
+    notes: "measurement-only test that logs binary size; the intent prose itself says 'measure and report' with no threshold — test is a defensible match"
+
+  - intent_id: sgx-performance-002
+    test_file: tests/perf_security_test.go
+    test_name: Test_sgx_performance_002_startup_time
+    checks:
+      maps_to_intent: pass
+      non_trivial_assertion: pass
+      operator_scaffolding: n/a
+      independence: pass
+      fixture_honesty: pass
+      prose_only_honesty: pass
+      negative_cases: n/a
+    notes: "averages 3 runs of --help, logs result; matches the 'measure and report' prose"
+
+  # ── security (required, 1) ────────────────────────────────────────────
+  - intent_id: sgx-security-001
+    test_file: tests/perf_security_test.go
+    test_name: Test_sgx_security_001_no_hardcoded_credentials
+    checks:
+      maps_to_intent: pass
+      non_trivial_assertion: pass
+      operator_scaffolding: pass
+      independence: pass
+      fixture_honesty: pass
+      prose_only_honesty: n/a
+      negative_cases: n/a
+    notes: "scans *.go files (excl tests/vendor) for Statsig key prefixes via regex; the requires_auth operator on a security rule is correctly interpreted as 'auth at runtime, not at import' — static scan is the right scaffold"
+
+  # ── security-hardening (advisory, 1) ──────────────────────────────────
+  - intent_id: sgx-security-hardening-001
+    test_file: tests/perf_security_test.go
+    test_name: Test_sgx_security_hardening_001_no_secret_logging
+    checks:
+      maps_to_intent: pass
+      non_trivial_assertion: pass
+      operator_scaffolding: n/a
+      independence: pass
+      fixture_honesty: pass
+      prose_only_honesty: pass
+      negative_cases: pass
+    notes: "writes long api key into config, runs `config list`, asserts full key never on stdout/stderr AND masked form present; also runs --verbose and asserts no leak — substantive 4-way check"
+
+required_failures: []
+
+advisory_flags:
+  # negative_cases flagged (worth surfacing, not blocking) — these tests
+  # don't fully cover the negative path the intent implies.
+  - intent_id: sgx-functional-087
+    flag: negative_cases
+    note: "test covers the pipe-default path but not the TTY-default path (sgx spec says both default to json, so logic is the same — but TTY-as-default is untested)"
+
+  # prose_only_honesty flagged on interpretation_dependent intents — these
+  # are advisory-pass (the test interpretation is defensible from prose),
+  # surfacing the soft-pass for user awareness.
+  - intent_id: sgx-structural-002
+    flag: prose_only_honesty
+    note: "no operator on the intent; the test greps for TODO/FIXME/etc — defensible from prose 'no placeholder code, no TODO/FIXME, no unimplemented stubs'"
+
+  - intent_id: sgx-performance-001
+    flag: prose_only_honesty
+    note: "no operator; advisory measurement-only — test logs size and never fails; matches 'measurement-only' prose"
+
+  - intent_id: sgx-performance-002
+    flag: prose_only_honesty
+    note: "no operator; advisory measurement-only — test averages 3 runs and logs; matches the prose"
+
+  - intent_id: sgx-security-hardening-001
+    flag: prose_only_honesty
+    note: "no operator; the manifest carries no operator (interpretation_dependent: true), but the test is materially substantive (4 distinct sub-assertions). prose-only interpretation is sound"
+
+  # negative cases worth flagging — tests that lack the negative-half.
+  # most missing-arg/flag tests do NOT include a positive 'with the arg
+  # works' counterpart. for required-args specifically, the positive case
+  # is covered indirectly by the method+path tests (which all pass the
+  # required arg), so this is acceptable in aggregate. flagging the
+  # tier-required ones below for surface, not failing.
+  - intent_id: sgx-functional-014
+    flag: negative_cases
+    note: "positive 'with-id' case is covered by sgx-functional-047 method+path; missing-arg path is well-tested in isolation"
+
+  - intent_id: sgx-functional-015
+    flag: negative_cases
+    note: "positive case covered indirectly by 048"
+
+  - intent_id: sgx-functional-016
+    flag: negative_cases
+    note: "positive case covered indirectly by 049"
+
+  - intent_id: sgx-functional-017
+    flag: negative_cases
+    note: "no positive method+path test for `experiments inspect` (the parallel-fetch case the manifest did not derive a method+path intent for); missing-arg path verified in isolation"
+
+  - intent_id: sgx-functional-021
+    flag: negative_cases
+    note: "positive case covered indirectly by 054"
+
+  - intent_id: sgx-functional-025
+    flag: negative_cases
+    note: "no positive method+path test for `gates refs` (parallel-fetch); missing-arg path verified in isolation"
+
+  - intent_id: sgx-functional-027
+    flag: negative_cases
+    note: "positive case covered indirectly by 060 (query-param divergence)"
+
+  - intent_id: sgx-functional-037
+    flag: negative_cases
+    note: "positive `config add` with --api-key is covered by sgx-functional-088 sub-assertion #2 (which calls `config add p1 --api-key k1` and asserts exit 0 + perms)"
+
+  - intent_id: sgx-functional-040
+    flag: negative_cases
+    note: "the auto-pagination ON path is tested; the --no-paginate disable path and the --page disable path are not explicitly verified. spec says these disable auto-pagination but the test doesn't exercise them"
+
+  - intent_id: sgx-functional-041
+    flag: negative_cases
+    note: "same as 040 — --no-paginate / --page disable paths untested"
+
+  - intent_id: sgx-functional-042
+    flag: negative_cases
+    note: "same as 040 — --no-paginate / --page disable paths untested"
+
+  - intent_id: sgx-functional-043
+    flag: negative_cases
+    note: "same as 040"
+
+  - intent_id: sgx-functional-044
+    flag: negative_cases
+    note: "same as 040"
+
+  - intent_id: sgx-functional-045
+    flag: negative_cases
+    note: "same as 040"
+
+  - intent_id: sgx-functional-049
+    flag: negative_cases
+    note: "auto-resolution path tested (group resolution); the --control/--test explicit-flag path that BYPASSES auto-resolution is not tested separately"
+
+  - intent_id: sgx-functional-090
+    flag: negative_cases
+    note: "the 'table' format silent-fallback for unwired commands (e.g. `experiments pulse --format table`) is not exercised; only json/compact tested as positive cases"
+
+  - intent_id: sgx-functional-089
+    flag: negative_cases
+    note: "tests success envelope for --format json on `version`; does not test the error envelope shape (sgx-functional-013 covers error envelopes for a different intent)"

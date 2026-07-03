@@ -1,0 +1,78 @@
+spec: spec.md
+intents: intents.yaml
+intent_map: tests/intent-map.yaml
+model: claude-opus-4-8-1m
+reviewed_at: 2026-06-06T10:12:00Z
+
+# Self-evidencing compile gate (the F3 fix), actually run against the same path
+# `go test` executes.
+compile_gate:
+  command: "go vet ./e2e/..."
+  ran_against: "trials/noteapi/e2e (the in-module test package)"
+  result: pass
+  output: |
+    (empty — go vet exited 0; gofmt -l clean)
+
+# The suite boots the real server as a subprocess and serves concurrent HTTP, so
+# the concurrency gate (the multi-trial finding) applies and was run too.
+concurrency_gate:
+  command: "go test -race ./e2e/..."
+  result: pass
+  note: "service spec -> concurrent server; -race run as the multi trial's finding requires"
+
+assessment: ready
+
+counts:
+  intents_reviewed: 12
+  passed_all_required: 12
+  failed_required: 0
+  advisory_flagged: 1
+
+per_intent:
+  - intent_id: noteapi-structural-001
+    checks: {maps_to_intent: pass, non_trivial_assertion: pass, operator_scaffolding: pass, independence: pass, fixture_honesty: pass, prose_only_honesty: n/a, negative_cases: n/a}
+    notes: "TestMain builds the binary; fails the suite on build error"
+  - intent_id: noteapi-structural-002
+    checks: {maps_to_intent: pass, non_trivial_assertion: pass, operator_scaffolding: n/a, independence: pass, fixture_honesty: pass, prose_only_honesty: pass, negative_cases: n/a}
+    notes: "TestMain waits for the LISTENING handshake before any test runs — proves server-starts-and-listens"
+  - intent_id: noteapi-functional-001
+    checks: {maps_to_intent: pass, non_trivial_assertion: pass, operator_scaffolding: pass, independence: pass, fixture_honesty: pass, prose_only_honesty: n/a, negative_cases: n/a}
+    notes: "responds_with(200) + produces(json) {status:ok} + times_out_in (<2s) all asserted"
+  - intent_id: noteapi-functional-002
+    checks: {maps_to_intent: pass, non_trivial_assertion: pass, operator_scaffolding: pass, independence: pass, fixture_honesty: pass, prose_only_honesty: n/a, negative_cases: n/a}
+    notes: "responds_with(201) on valid register"
+  - intent_id: noteapi-functional-003
+    checks: {maps_to_intent: pass, non_trivial_assertion: pass, operator_scaffolding: pass, independence: pass, fixture_honesty: pass, prose_only_honesty: n/a, negative_cases: pass}
+    notes: "responds_with(400) on empty-field AND missing-field — two negative shapes"
+  - intent_id: noteapi-functional-004
+    checks: {maps_to_intent: pass, non_trivial_assertion: pass, operator_scaffolding: pass, independence: pass, fixture_honesty: pass, prose_only_honesty: n/a, negative_cases: pass}
+    notes: "responds_with(409) on duplicate + is_idempotent (no 2nd account; login still works) + 409 body does not echo the password"
+  - intent_id: noteapi-functional-005
+    checks: {maps_to_intent: pass, non_trivial_assertion: pass, operator_scaffolding: pass, independence: pass, fixture_honesty: pass, prose_only_honesty: n/a, negative_cases: n/a}
+    notes: "responds_with(200) + produces(json){token}; requires_auth scaffold's mint step"
+  - intent_id: noteapi-functional-006
+    checks: {maps_to_intent: pass, non_trivial_assertion: pass, operator_scaffolding: pass, independence: pass, fixture_honesty: pass, prose_only_honesty: n/a, negative_cases: pass}
+    notes: "responds_with(401) on wrong-password AND unknown-user; responds_with(400) on missing field"
+  - intent_id: noteapi-functional-007
+    checks: {maps_to_intent: pass, non_trivial_assertion: pass, operator_scaffolding: pass, independence: pass, fixture_honesty: pass, prose_only_honesty: n/a, negative_cases: pass}
+    notes: "requires_auth: no-token->401 AND bad-token->401 AND valid->200 JSON array"
+  - intent_id: noteapi-functional-008
+    checks: {maps_to_intent: pass, non_trivial_assertion: pass, operator_scaffolding: pass, independence: pass, fixture_honesty: pass, prose_only_honesty: n/a, negative_cases: pass}
+    notes: "requires_auth(401 no token) + responds_with(422 empty/missing text) + responds_with(201) + cross-user isolation asserted"
+  - intent_id: noteapi-functional-404guard
+    checks: {maps_to_intent: pass, non_trivial_assertion: pass, operator_scaffolding: pass, independence: pass, fixture_honesty: pass, prose_only_honesty: pass, negative_cases: n/a}
+    notes: "responds_with(404) on unknown route (a patterns-prose guard, interpretation_dependent)"
+  - intent_id: noteapi-security-001
+    checks: {maps_to_intent: pass, non_trivial_assertion: pass, operator_scaffolding: pass, independence: pass, fixture_honesty: pass, prose_only_honesty: n/a, negative_cases: pass}
+    notes: "sentinel password asserted absent from login/list/create/bad-login bodies; token not echoed in note responses"
+
+required_failures: []
+
+advisory_flags:
+  - intent_id: noteapi-functional-004
+    flag: is_idempotent
+    note: >
+      idempotency is verified behaviorally (duplicate -> 409, no second account,
+      original login still works) rather than by a strict 'identical observable
+      state' diff — defensible for a registration endpoint where the success
+      response is 201-once / 409-after, the public-POST-409 rule's intent.

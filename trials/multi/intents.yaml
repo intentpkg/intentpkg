@@ -1,0 +1,99 @@
+spec: spec.md
+domain: cli-tool
+model: claude-opus-4-8-1m
+derived_at: 2026-05-30T13:05:00Z
+
+non_determinism_notice: >
+  this manifest was LLM-derived (v8 C1) and is not a deterministic function of
+  the spec. two runs may produce slightly different intents or operators. drift
+  is tracked via stable intent_id and the change_events / orphan_intents blocks.
+
+intents:
+  - id: multi-structural-001
+    category: structural
+    tier: required
+    source_fields: [stack.build]
+    intent: "the project builds: `go build -o multi .` exits 0 and produces an executable."
+    operators: [{exits_with: 0}]
+    fired_from: {primitive: base, rule: project-builds}
+
+  - id: multi-functional-001
+    category: functional
+    tier: required
+    source_fields: [commands.root.version]
+    intent: "`multi version` prints a JSON object with name and version to stdout and exits 0."
+    operators: [{exits_with: 0}, {produces: json}, {writes_to: stdout}]
+    fired_from: {primitive: commands, rule: command-runs, for_each: command}
+
+  - id: multi-functional-002
+    category: functional
+    tier: required
+    source_fields: [commands.root.inspect, api.auth, exit_codes.3]
+    intent: >
+      `multi inspect <id>` requires authentication: with no token it writes an
+      auth error to stderr and exits 3 (before any upstream request); an upstream
+      401 also exits 3. with a valid token the same call succeeds.
+    operators: [{requires_auth: bearer}, {exits_with: 3}, {writes_to: stderr}]
+    guidance: "deterministic emission: an auth-error exit intent gets requires_auth + exits_with"
+    fired_from: {primitive: api, rule: requires-auth, for_each: command}
+
+  - id: multi-functional-003
+    category: functional
+    tier: required
+    source_fields: [commands.root.inspect, patterns]
+    intent: >
+      `multi inspect <id>` with a valid token fans out to the three upstream
+      endpoints (/a,/b,/c) CONCURRENTLY and merges their JSON bodies into one
+      object {a,b,c} on stdout, exit 0. the three requests overlap in time
+      (parallel, not sequential).
+    operators: [{merges_responses: 3}, {produces: json}, {writes_to: stdout}, {requires_auth: bearer}, {exits_with: 0}]
+    guidance: "merges_responses(3): assert >=2 concurrent in-flight, and merged object carries all three slots"
+    fired_from: {primitive: commands, rule: parallel-fetch, for_each: command}
+
+  - id: multi-functional-004
+    category: functional
+    tier: required
+    source_fields: [commands.root.inspect, patterns]
+    intent: >
+      when one upstream endpoint returns a 5xx (a response, within the deadline),
+      its slot in the merged object is `null` and the operation still succeeds
+      (exit 0) — partial failure is tolerated, not fatal.
+    operators: [{tolerates_partial_failure: "null"}, {merges_responses: 3}, {exits_with: 0}]
+    guidance: "tolerates_partial_failure(null): one sub 500s -> that key null, others present, exit 0"
+    fired_from: {primitive: commands, rule: parallel-fetch, for_each: command}
+
+  - id: multi-functional-005
+    category: functional
+    tier: required
+    source_fields: [config.timeout, patterns, exit_codes.1]
+    intent: >
+      when an upstream does not respond within `--timeout`, the operation fails
+      with a timeout error on stderr and exits 1 — it must not hang past the
+      deadline (a timeout is distinct from a tolerated 5xx).
+    operators: [{times_out_in: "200ms"}, {exits_with: 1}, {writes_to: stderr}]
+    guidance: "times_out_in: slow upstream beyond --timeout -> exit 1 well under the upstream sleep"
+    fired_from: {primitive: commands, rule: operation-timeout, for_each: command}
+
+  - id: multi-functional-006
+    category: functional
+    tier: required
+    source_fields: [commands.root.inspect.args, exit_codes.2]
+    intent: "`multi inspect` with no id (and `multi` unknown commands) writes a usage error to stderr and exits 2."
+    operators: [{exits_with: 2}, {writes_to: stderr}]
+    fired_from: {primitive: commands, rule: required-args, for_each: command}
+
+  - id: multi-security-001
+    category: security
+    tier: required
+    source_fields: [output, api.auth]
+    intent: "the bearer token never appears on stdout or stderr, on success or on any error path."
+    operators: [{writes_to: stderr}]
+    guidance: "no-secret-logging: run all paths with a sentinel token, assert it never leaks"
+    fired_from: {primitive: config, rule: no-secret-logging}
+
+non_firing_rules:
+  - { rule: paginated-list, primitive: pagination, reason: "no user-facing --all/page flag" }
+  - { rule: confirm-destructive, primitive: destructive, reason: "no destructive command declared" }
+
+change_events: []
+orphan_intents: []

@@ -1,0 +1,87 @@
+name: Propose a stack adapter
+description: Propose support for a new language/toolchain (e.g. Node, Java, C#).
+title: "[stack]: "
+labels: ["stack-adapter"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Read the stack-adapter contract in
+        [`CONTRIBUTING.md`](../../CONTRIBUTING.md#the-stack-adapter-contract)
+        before filling this in. Short version: a new stack is a code change,
+        not a markdown drop. It needs all four of:
+
+        1. `domains/_stacks/<lang>.md` — the adapter itself.
+        2. Go changes making `bundle.go`/`check.go`/`gates.go` stack-aware.
+        3. Drill/repair assertion support in `diff.go`, where practical.
+        4. One end-to-end **green golden trial** with its oracle pinned into
+           the regression suite.
+
+        No language carries a verified claim without a green golden — this
+        issue is for proposing the work and coordinating, not for claiming
+        support exists yet.
+
+  - type: input
+    id: language
+    attributes:
+      label: Language / toolchain
+      placeholder: "e.g. TypeScript on Node 22"
+    validations:
+      required: true
+
+  - type: textarea
+    id: conventions
+    attributes:
+      label: Proposed conventions
+      description: >
+        Draft answers for what the adapter file needs to pin down: the
+        compile gate command, the race/concurrency gate (if the ecosystem has
+        one), the canonical test tree location, the test framework, and
+        build/run shape. Doesn't need to be final — a starting point is fine.
+    validations:
+      required: true
+
+  - type: textarea
+    id: driver-changes
+    attributes:
+      label: Driver changes (bundle.go / check.go / gates.go)
+      description: >
+        What does the driver need to detect and act on for this stack —
+        e.g. how to recognize the compile gate output, where the test tree
+        lives, how the race gate (if any) is invoked. If you're not sure yet,
+        say so; this is for scoping the work, not a finished design.
+    validations:
+      required: false
+
+  - type: textarea
+    id: assertion-support
+    attributes:
+      label: Assertion-idiom notes for diff.go (optional)
+      description: >
+        How does this language typically express a test assertion (for the
+        defect-valve / mutation-scoring assertion-line detection)? If the
+        ecosystem makes this impractical, say so.
+    validations:
+      required: false
+
+  - type: textarea
+    id: golden-plan
+    attributes:
+      label: Plan for the green golden trial
+      description: >
+        What will the reference trial be (domain: cli-tool / service /
+        mcp-server), and do you intend to build it yourself or is this issue
+        just proposing the adapter for someone else to carry through?
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: contract
+    attributes:
+      label: Contract acknowledgment
+      options:
+        - label: >
+            I've read the stack-adapter contract in CONTRIBUTING.md and
+            understand a PR for this needs the adapter file, the Go changes,
+            and a green golden — not just the markdown.
+          required: true

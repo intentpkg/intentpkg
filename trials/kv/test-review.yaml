@@ -1,0 +1,81 @@
+spec: spec.md
+intents: intents.yaml
+intent_map: tests/intent-map.yaml
+model: claude-opus-4-8-1m
+reviewed_at: 2026-05-30T12:12:00Z
+
+# REQUIRED self-evidencing compile gate (the F3 fix). The command was actually
+# run against the SAME path `go test ./e2e/...` executes; output pasted verbatim.
+compile_gate:
+  command: "go vet ./e2e/..."
+  ran_against: "trials/kv/e2e (the in-module test package; one canonical tree)"
+  result: pass
+  output: |
+    (empty — go vet exited 0; gofmt -l reported no files)
+
+assessment: ready
+
+counts:
+  intents_reviewed: 10
+  passed_all_required: 10
+  failed_required: 0
+  advisory_flagged: 1
+
+per_intent:
+  - intent_id: kv-structural-001
+    test_file: e2e/kv_test.go
+    test_name: TestMain (build gate)
+    checks: {maps_to_intent: pass, non_trivial_assertion: pass, operator_scaffolding: pass, independence: pass, fixture_honesty: pass, prose_only_honesty: n/a, negative_cases: n/a}
+    notes: "TestMain builds the binary and exits 1 on failure — exercises exits_with(0) structurally"
+  - intent_id: kv-functional-001
+    test_file: e2e/kv_test.go
+    test_name: Test_kv_functional_001_version_json_stdout
+    checks: {maps_to_intent: pass, non_trivial_assertion: pass, operator_scaffolding: pass, independence: pass, fixture_honesty: pass, prose_only_honesty: n/a, negative_cases: n/a}
+    notes: "asserts exit 0 + stdout parses as JSON (produces) + stderr empty (writes_to)"
+  - intent_id: kv-functional-002
+    test_file: e2e/kv_test.go
+    test_name: Test_kv_functional_002_set_get_roundtrip
+    checks: {maps_to_intent: pass, non_trivial_assertion: pass, operator_scaffolding: pass, independence: pass, fixture_honesty: pass, prose_only_honesty: n/a, negative_cases: n/a}
+    notes: "round-trips a real value, not a tailored fixture"
+  - intent_id: kv-functional-003
+    test_file: e2e/kv_test.go
+    test_name: Test_kv_functional_003_set_idempotent
+    checks: {maps_to_intent: pass, non_trivial_assertion: pass, operator_scaffolding: pass, independence: pass, fixture_honesty: pass, prose_only_honesty: n/a, negative_cases: n/a}
+    notes: "is_idempotent scaffold: runs twice, asserts identical state"
+  - intent_id: kv-functional-004
+    test_file: e2e/kv_test.go
+    test_name: Test_kv_functional_004_list_json
+    checks: {maps_to_intent: pass, non_trivial_assertion: pass, operator_scaffolding: pass, independence: pass, fixture_honesty: pass, prose_only_honesty: n/a, negative_cases: pass}
+    notes: "covers empty ({}) and populated; parses JSON (produces) on stdout (writes_to)"
+  - intent_id: kv-functional-005
+    test_file: e2e/kv_test.go
+    test_name: Test_kv_functional_005_get_missing_exit4
+    checks: {maps_to_intent: pass, non_trivial_assertion: pass, operator_scaffolding: pass, independence: pass, fixture_honesty: pass, prose_only_honesty: n/a, negative_cases: pass}
+    notes: "exits_with(4) + stdout empty / stderr non-empty (writes_to split)"
+  - intent_id: kv-functional-006
+    test_file: e2e/kv_test.go
+    test_name: Test_kv_functional_006_delete_consent
+    checks: {maps_to_intent: pass, non_trivial_assertion: pass, operator_scaffolding: pass, independence: pass, fixture_honesty: pass, prose_only_honesty: n/a, negative_cases: pass}
+    notes: "is_destructive + blocks_on consent scaffold: n aborts (exit 1, key survives), --yes/y proceed (exit 0, key gone), missing->4"
+  - intent_id: kv-functional-007
+    test_file: e2e/kv_test.go
+    test_name: Test_kv_functional_007_missing_args_exit2
+    checks: {maps_to_intent: pass, non_trivial_assertion: pass, operator_scaffolding: pass, independence: pass, fixture_honesty: pass, prose_only_honesty: n/a, negative_cases: pass}
+    notes: "four missing-arg shapes all asserted exit 2 + stderr"
+  - intent_id: kv-functional-008
+    test_file: e2e/kv_test.go
+    test_name: Test_kv_functional_008_unknown_command_exit2
+    checks: {maps_to_intent: pass, non_trivial_assertion: pass, operator_scaffolding: pass, independence: pass, fixture_honesty: pass, prose_only_honesty: n/a, negative_cases: n/a}
+    notes: "unknown command -> exit 2 + stderr"
+  - intent_id: kv-security-001
+    test_file: e2e/kv_test.go
+    test_name: Test_kv_security_001_overwrite_atomic
+    checks: {maps_to_intent: pass, non_trivial_assertion: pass, operator_scaffolding: pass, independence: pass, fixture_honesty: pass, prose_only_honesty: n/a, negative_cases: n/a}
+    notes: "asserts both the list view AND the on-disk file are valid single-key JSON after overwrite"
+
+required_failures: []
+
+advisory_flags:
+  - intent_id: kv-functional-006
+    flag: negative_cases
+    note: "blocks_on(stdin) is verified via the consent path (n aborts) rather than a process-liveness timeout; deterministic and faithful, but the pure 'process stays alive waiting' facet is not separately timed"
