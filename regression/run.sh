@@ -278,6 +278,25 @@ if [ -d "$RN" ]; then
   if [ $rn_rc -ne 0 ] && echo "$rn_out" | grep -q "race gate"; then
     ok "neg:race-narrated (build re-runs -race and refuses the narrated race_gate pass)"
   else bad "neg:race-narrated" "rc=$rn_rc — want non-zero + a 'race gate' refusal (see $LOG)"; fi
+
+  # (b3) race-narrated, IDENTICAL race/test commands — the skip-optimization
+  # escape a code reviewer found in this fixture: setting gates.race equal to
+  # gates.test (i.e. dropping `-race` entirely) on a Go ledger used to hit the
+  # "no separate detector for this stack" skip branch and never re-verify the
+  # race gate at all, silently passing a real data race. gates.race must differ
+  # from gates.test on a stack with a real detector (Go here); build must now
+  # REFUSE and name the mismatch, not silently accept it as already-covered.
+  logc "negative: race-narrated, gates.race == gates.test (Go stack skip-escape)"
+  if [ -d "$RN" ]; then
+    T=$(mktemp -d); cp -r "$RN"/. "$T"/
+    sed -i.bak 's/race: "go test -race \.\/e2e\/\.\.\."/race: "go test .\/e2e\/..."/' "$T/tests/intent-map.yaml"
+    rm -f "$T/tests/intent-map.yaml.bak"
+    ridc_out=$("$IPKG" build "$T" --skip-check 2>&1); ridc_rc=$?; echo "$ridc_out" >>"$LOG"
+    rm -rf "$T"
+    if [ $ridc_rc -ne 0 ] && echo "$ridc_out" | grep -q "identical to gates.test"; then
+      ok "neg:race-narrated-identical-cmd (Go race gate == test gate is refused, not silently skipped)"
+    else bad "neg:race-narrated-identical-cmd" "rc=$ridc_rc — want non-zero + an 'identical to gates.test' refusal (see $LOG)"; fi
+  else bad "neg:race-narrated-identical-cmd" "$RN missing"; fi
 else bad "neg:race-narrated" "$RN missing"; fi
 
 # (c) new-format ledger — exercises intentpkg check's single-ledger schema path

@@ -182,12 +182,18 @@ Where the two disagree today, the <a href="#divergences">divergence table</a> sa
   <code>times_out_in</code> triggers it. When triggered, <code>check</code> demands executed
   evidence in <code>suite.review.race_gate</code> (command, pasted output, exit status
   <code>0</code>), and <code>build</code> <strong>re-runs the race gate live whenever it is
-  triggered</strong> — it no longer trusts the recorded <code>race_gate.exit_status</code>
-  (the one skip: when <code>gates.race</code> is byte-identical to <code>gates.test</code> and the
-  behavioral gate already ran green this build, e.g. the non-Go stacks). When not triggered, record
-  <code>triggered_by: "not triggered"</code>. A fourth, judgment-side trigger — concurrency
-  described in the spec's <code>## patterns</code> prose — is the reviewer's to apply; the validator
-  cannot see prose.</p>
+  triggered</strong> — it no longer trusts the recorded <code>race_gate.exit_status</code>.
+  The one skip (no redundant second run) fires only when <code>gates.race</code> is
+  byte-identical to <code>gates.test</code> <em>and</em> the stack has no separate detector
+  invocation (Rust/Python/Ruby — every trial of each sets them equal by design). On a
+  stack with a real detector (Go, or an empty/unrecognized <code>stack:</code>), an
+  identical <code>gates.race</code>/<code>gates.test</code> pair is <strong>refused</strong>,
+  not skipped — a Go ledger's race command must actually invoke the detector (e.g.
+  <code>go test -race</code>), or <code>build</code> fails with "gates.race is identical to
+  gates.test". When not triggered, record <code>triggered_by: "not triggered"</code>. A
+  fourth, judgment-side trigger — concurrency described in the spec's
+  <code>## patterns</code> prose — is the reviewer's to apply; the validator cannot see
+  prose.</p>
 </section>
 
 <section id="review">

@@ -165,10 +165,13 @@ check OK</code></pre>
   behavioral suite (<code>gates.test</code>), and, whenever a concurrency operator is present, the
   race gate (<code>gates.race</code>) — grading each on its <em>live</em> exit status. The race
   gate in particular is always re-run live and never trusts the ledger's recorded
-  <code>race_gate.exit_status</code> (the one skip: when <code>gates.race</code> is byte-identical
-  to <code>gates.test</code>, which already ran green this build). A narrated gate over a
-  non-compiling, failing, or racy suite is refused mechanically, not on the agent's word. Finally
-  every oracle pin is verified.</p>
+  <code>race_gate.exit_status</code>. The one skip (no redundant second run) applies only on a
+  stack with no separate detector invocation (Rust/Python/Ruby, where <code>gates.race</code> is
+  legitimately identical to <code>gates.test</code>); on Go — or an empty/unrecognized
+  <code>stack:</code> — an identical <code>gates.race</code>/<code>gates.test</code> pair is
+  <strong>refused</strong>, since that stack has a real detector to point <code>gates.race</code>
+  at. A narrated gate over a non-compiling, failing, or racy suite is refused mechanically, not on
+  the agent's word. Finally every oracle pin is verified.</p>
   <ul>
     <li><strong>Flags.</strong> <code>--no-review</code> proceeds past unmet review items but records the exception; <code>--skip-check</code> skips the linter (both append an auditable <code>kind: consent</code> entry to the ledger's <code>history</code> — consent is recorded, never silent); <code>--gate-timeout N</code> overrides the per-gate execution timeouts with a single N-second value (see <a href="#gate-execution">gate execution</a>).</li>
     <li><strong>Executes.</strong> <span class="callout-label">trust boundary</span> — ledger commands run verbatim via <code>sh -c</code> in the repo's module root. See <a href="#gate-execution">gate execution</a>.</li>

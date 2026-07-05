@@ -170,3 +170,26 @@ func TestRaceTriggered(t *testing.T) {
 		t.Errorf("mixed rows: the real concurrency operator must still trigger")
 	}
 }
+
+// TestRaceStackHasNoDetector locks the stack partition cmdBuild's race block
+// relies on to decide whether a `gates.race` identical to `gates.test` is
+// legitimate (no separate detector exists) or a silently-disabled race gate
+// (a real detector exists and was not pointed at). Go — and any
+// empty/unrecognized stack, matching every other stack-aware fallback in this
+// driver (langConv, assertReFor) — must NOT be in the no-detector set: a real
+// data race behind an identical race/test command must still be caught.
+// cmdBuild itself calls os.Exit on refusal, so — like every other build-gate
+// behavior in this repo — the end-to-end proof is the shell regression case
+// "neg:race-narrated-identical-cmd" in regression/run.sh, not a Go unit test.
+func TestRaceStackHasNoDetector(t *testing.T) {
+	for _, s := range []string{"rust", "Rust", " python ", "RUBY"} {
+		if !raceStackHasNoDetector(s) {
+			t.Errorf("raceStackHasNoDetector(%q) = false, want true", s)
+		}
+	}
+	for _, s := range []string{"go", "Go", "", "  ", "unknown-stack"} {
+		if raceStackHasNoDetector(s) {
+			t.Errorf("raceStackHasNoDetector(%q) = true, want false (go convention)", s)
+		}
+	}
+}

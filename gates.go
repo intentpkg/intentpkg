@@ -268,6 +268,24 @@ func raceTriggered(intents []any) bool {
 	return false
 }
 
+// raceStackHasNoDetector reports whether a stack's toolchain has no distinct
+// race-detector invocation, so its `gates.race` is legitimately expected to be
+// byte-identical to `gates.test` — true for Rust/Python/Ruby (verified against
+// every trial of each stack in this repo: rustcli/rustsvc/pycli/rubycli all
+// set gates.race == gates.test). Go — and any empty/unrecognized stack, the
+// same fallback langConv and assertReFor already use — DOES have one
+// (`go test -race`), so it is NOT in this set: every real Go trial's race
+// command differs from its test command, and an identical pair is a
+// misconfigured (or narration-defeating) ledger, not "no sanitizer available".
+func raceStackHasNoDetector(stack string) bool {
+	switch strings.ToLower(strings.TrimSpace(stack)) {
+	case "rust", "python", "ruby":
+		return true
+	default: // go, "", unrecognized -> the go convention
+		return false
+	}
+}
+
 func cmdBuild(repoArg string, noReview, skipCheck bool, gateTimeout int) {
 	repo, _ := filepath.Abs(repoArg)
 	if fi, e := os.Stat(repo); e != nil || !fi.IsDir() {
@@ -393,10 +411,25 @@ func cmdBuild(repoArg string, noReview, skipCheck bool, gateTimeout int) {
 			case raceCmd == "":
 				addM("race gate is triggered (concurrency operators present) but " +
 					"gates.race is empty (no command to execute)")
+			case raceCmd == testCmd && !raceStackHasNoDetector(toStr(data["stack"])):
+				// This stack (Go, or an unrecognized/empty stack — the same
+				// default every other stack-aware check in this driver falls back
+				// to) HAS a distinct race-detector invocation (`-race`). A
+				// `gates.race` byte-identical to `gates.test` here is not "no
+				// sanitizer available" — every real Go trial's race command differs
+				// from its test command — so treating it as already-covered would
+				// let a ledger silently disable the live race re-verification this
+				// gate exists to provide. Fail closed instead of skipping.
+				addM(fmt.Sprintf("race gate is triggered (concurrency operators present) but "+
+					"gates.race is identical to gates.test (%s) — this stack has a distinct "+
+					"race detector; point gates.race at it (e.g. `go test -race ./...`) instead "+
+					"of the plain behavioral command", pyReprAny(testCmd)))
 			case raceCmd == testCmd && behavioralRan:
-				// The race command is byte-identical to the behavioral command, which
-				// already ran LIVE and green this build (e.g. Rust/cargo, where there
-				// is no separate -race flag). No narration is trusted; don't double-run.
+				// A stack with no separate detector invocation (Rust/Python/Ruby,
+				// verified against every trial of each in this repo): the behavioral
+				// command already ran LIVE and green this build. No narration is
+				// trusted here — nothing below came from the ledger's recorded
+				// exit_status — so there is nothing left to re-verify.
 			default:
 				rc, out, execErr := runShell(raceCmd, mr, behavioralTimeout)
 				if execErr != nil || rc != 0 {

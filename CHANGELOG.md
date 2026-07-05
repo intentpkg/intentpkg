@@ -19,10 +19,18 @@ ledger recorded.
   (e.g. `go test -race`) itself and grades the live exit status — it no longer
   trusts the `review.race_gate.exit_status` the ledger recorded. **A ledger that
   narrated a passing `-race` run but whose implementation has a real data race is
-  now refused by `build`** where it previously passed. (When `gates.race` is
-  byte-identical to `gates.test` and the behavioral gate already ran green this
-  build — e.g. the non-Go stacks, which have no separate `-race` — the redundant
-  second run is skipped.)
+  now refused by `build`** where it previously passed. The one skip (no redundant
+  second run when `gates.race` is byte-identical to `gates.test` and the
+  behavioral gate already ran green this build) applies **only** to a stack with
+  no separate detector invocation (Rust/Python/Ruby — verified against every
+  trial of each). On a stack with a real detector (Go, or an
+  empty/unrecognized stack — the same default every other stack-aware check in
+  this driver falls back to), an identical `gates.race`/`gates.test` pair is
+  itself refused: **`build` now fails a Go ledger whose race gate does not
+  actually invoke the race detector**, closing a review-caught bypass where the
+  skip's command-equality check, without the stack condition, let a Go ledger
+  disable the live race re-verification entirely by pointing `gates.race` at
+  the plain test command.
 - **Format detection no longer sniffs appended keys.** `isNewFormat` now keys
   only on structural, authored-at-creation top-level keys (`ledger_format`,
   `spec_sha256`, `derivation_notice`, `suite`). `history`, `change_events`, and
@@ -70,7 +78,10 @@ ledger recorded.
   no edit is required to parse an existing ledger. But a ledger that *narrated* a
   green gate it cannot actually reproduce will now be refused:
   - **Concurrent specs:** ensure the implementation genuinely passes `gates.race`
-    live — the recorded `review.race_gate.exit_status` is no longer trusted.
+    live — the recorded `review.race_gate.exit_status` is no longer trusted. On
+    a Go (or unrecognized-stack) ledger, `gates.race` must also differ from
+    `gates.test` (point it at a real `-race` invocation) — an identical pair
+    now fails outright rather than being treated as already covered.
   - **Frozen suites:** list **every** test file under the suite tree in
     `suite.oracles` (pin it), or `check` now reports it as unpinned.
   - **Fidelity blocks:** any `fidelity:` block carrying a `candidate_total` now
