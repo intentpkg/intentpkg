@@ -47,6 +47,7 @@
       <ul>
         <li><a href="#gate-commands">1. The driver executes ledger-provided gate commands</a></li>
         <li><a href="#data-egress">2. Source code is sent to your model provider</a></li>
+        <li><a href="#prompt-injection">3. Prompt injection of the write/exec agent</a></li>
         <li><a href="#redaction">Redaction is not a sandbox</a></li>
       </ul>
     </li>
@@ -65,7 +66,7 @@
 
 <section id="trust-boundary">
   <h2>Trust boundary — read before running on untrusted input</h2>
-  <p>intentpkg has two distinct execution exposures. Understand both before pointing
+  <p>intentpkg has three distinct exposures. Understand all three before pointing
   it at a repository, spec, or ledger you did not author.</p>
 
   <section id="gate-commands">
@@ -82,9 +83,23 @@
       <p><strong>Run the executing verbs only on repositories and specs you trust, or inside a
       sandbox</strong> — a container, a VM, or a disposable CI runner. <code>verify</code> is also an
       executing verb (it runs the regression suite, which re-executes ledger gate
-      commands) and is intended for maintainers/CI inside a checkout. The non-executing
-      verbs — <code>bundle</code>, <code>check</code>, <code>manifest</code> — are safe to run on untrusted input (they
-      read, hash, and lint only).</p>
+      commands) and is intended for maintainers/CI inside a checkout.</p>
+      <p>The non-executing verbs — <code>bundle</code>, <code>check</code>, <code>manifest</code> — do
+      not shell out, so they are safe to run on untrusted input <strong>with respect to the
+      driver's own process</strong>: they will not execute attacker-provided commands. That safety
+      claim does <strong>not</strong> extend past the driver's process boundary:</p>
+      <ul>
+        <li><code>bundle</code> reads the spec/ledger and <strong>emits attacker-controlled text
+        verbatim</strong> into the bundle files an LLM agent is then pointed at — an untrusted spec
+        is untrusted input to whatever reads the bundle next, agent included (see exposure&nbsp;3
+        below).</li>
+        <li>Because on-disk corpus files win over the binary's embedded copy (so a checkout's
+        <code>skills/</code>/<code>domains/</code> can be edited locally without a rebuild), running
+        any verb from outside a trusted checkout — against a directory an attacker controls, or with
+        a working directory/override pointed at one — can make the driver read that attacker's
+        on-disk corpus instead of its own embedded, trusted one. Run the non-executing verbs from a
+        checkout you trust the layout of, same as the executing ones.</li>
+      </ul>
     </div>
   </section>
 
@@ -100,12 +115,39 @@
     </div>
   </section>
 
+  <section id="prompt-injection">
+    <h3>3. Prompt injection of the write/exec agent</h3>
+    <div class="callout callout--danger">
+      <span class="callout-label">Prompt-injection hazard</span>
+      <p>The spec, the ledger, and any on-disk corpus are <strong>text an attacker can
+      influence</strong>, and that text steers an LLM agent that has filesystem write and shell
+      exec on your repository (the same agent runtime that authors and repairs code across the
+      describe/test/build/evolve loop). A spec or ledger crafted to contain instructions aimed at
+      the agent — not at you — is a prompt-injection vector with the same blast radius as the
+      agent's own permissions: arbitrary file writes and arbitrary command execution in your
+      working tree.</p>
+      <p>Treat an untrusted spec or ledger the way you would treat untrusted code you are about to
+      build and run, not the way you would treat prose:</p>
+      <ul>
+        <li>Review it (<code>intentpkg check</code>, and a manual read) before ever opening the
+        bundle in an agent session.</li>
+        <li>Sandbox the agent itself — the same container/VM isolation recommended for the
+        executing verbs applies at least as strongly to the agent runtime, since the agent has a
+        superset of the driver's own capabilities (it can write files and invoke tools beyond just
+        running gate commands).</li>
+        <li>Do not grant the agent runtime credentials or network access it doesn't need for the
+        build gates in front of it.</li>
+      </ul>
+    </div>
+  </section>
+
   <section id="redaction">
     <h3>Redaction is not a sandbox</h3>
     <p>The driver's role-scoped bundles redact what each LLM context <em>should</em> see (e.g.
     the reviewer bundle excludes the author's reasoning). This is reproducible bundle
     generation for separation of concerns — it is <strong>not</strong> a security boundary against
-    an agent runtime that already has filesystem access to your repository.</p>
+    an agent runtime that already has filesystem access to your repository, and it is
+    <strong>not</strong> a defense against prompt injection (exposure&nbsp;3).</p>
   </section>
 </section>
 

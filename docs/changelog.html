@@ -41,6 +41,8 @@
 <nav class="toc" aria-label="On this page">
   <div class="toc-label">On this page</div>
   <ul>
+    <li><a href="#v0-5-0">0.5.0 — 2026-07-03</a></li>
+    <li><a href="#v0-4-0">0.4.0 — 2026-07-03</a></li>
     <li><a href="#v0-3-0">0.3.0 — 2026-06-21</a></li>
     <li><a href="#v0-2-0">0.2.0 — 2026-06-21</a></li>
     <li><a href="#v0-1-0">0.1.0 — 2026-06-20</a></li>
@@ -50,6 +52,161 @@
 <p>All notable changes to intentpkg are recorded here. The format follows
 <a href="https://keepachangelog.com/en/1.1.0/" target="_blank">Keep a Changelog</a>, and the project aims to
 follow <a href="https://semver.org/spec/v2.0.0.html" target="_blank">Semantic Versioning</a>.</p>
+
+<section id="v0-5-0">
+  <h2 id="v0-5-0-heading">0.5.0 — 2026-07-03</h2>
+  <p>A hardening release: the gates that are the point of the tool are tightened
+  so a narrated-but-false ledger can no longer slip past <code>build</code>, and
+  the driver's own docs are corrected to match the binary. The pipeline's shape
+  is unchanged; the change is that several gates now <em>bite</em> where they
+  previously trusted a value the ledger recorded.</p>
+
+  <h3 id="v0-5-0-changed">Changed</h3>
+  <ul>
+    <li><strong>The race gate is re-executed live whenever it is triggered.</strong>
+      <em>(Behavior change.)</em> When any intent carries a concurrency operator
+      (<code>merges_responses</code> / <code>tolerates_partial_failure</code> /
+      <code>times_out_in</code>), <code>build</code> now runs <code>gates.race</code>
+      (e.g. <code>go test -race</code>) itself and grades the live exit status — it no
+      longer trusts the <code>review.race_gate.exit_status</code> the ledger recorded.
+      <strong>A ledger that narrated a passing <code>-race</code> run but whose
+      implementation has a real data race is now refused by <code>build</code></strong>
+      where it previously passed. (When <code>gates.race</code> is byte-identical to
+      <code>gates.test</code> and the behavioral gate already ran green this build — e.g.
+      the non-Go stacks, which have no separate <code>-race</code> — the redundant
+      second run is skipped.)</li>
+    <li><strong>Format detection no longer sniffs appended keys.</strong>
+      <code>isNewFormat</code> now keys only on structural, authored-at-creation
+      top-level keys (<code>ledger_format</code>, <code>spec_sha256</code>,
+      <code>derivation_notice</code>, <code>suite</code>). <code>history</code>,
+      <code>change_events</code>, and <code>derivation</code> are appended to <em>any</em>
+      ledger by <code>repair</code>/<code>evolve</code>, so sniffing them silently flipped
+      a repaired legacy ledger to new-format and then mis-linted it. A post-repair legacy
+      ledger now stays legacy, and <code>trials/sgx</code> again validates as the legacy
+      at-scale trial it is.</li>
+    <li><strong>The extraction-fidelity gate arms on a <code>candidate_total</code>
+      partition, not only on <code>provenance: extracted</code>.</strong> Any ledger that
+      records a <code>fidelity:</code> block with a <code>candidate_total</code> now has its
+      round-trip arithmetic checked (<code>passed + confirmed_gaps == candidate_total</code>,
+      non-empty evidence), so a fidelity partition can no longer be recorded without being
+      validated.</li>
+    <li><strong><code>repair</code> re-pins the frozen oracle.</strong> After a
+      scaffolding-only defect-fix swap, <code>repair</code> now updates the ledger's
+      <code>suite.oracles</code> pin to the new file hash, so <code>check</code> passes on
+      the repaired tree without a manual re-pin.</li>
+  </ul>
+
+  <h3 id="v0-5-0-added">Added</h3>
+  <ul>
+    <li><strong><code>build --gate-timeout N</code></strong> — overrides the per-gate
+      execution timeouts (defaults: 300&nbsp;s for the compile gate, 600&nbsp;s for the
+      behavioral/race gates) with a single N-second value, for slow toolchains or tight CI
+      budgets.</li>
+    <li><strong><code>build-lock.yaml</code> records <code>driver_version</code></strong> —
+      the provenance stamp now carries the driver version that produced the bundle.</li>
+  </ul>
+
+  <h3 id="v0-5-0-fixed">Fixed</h3>
+  <ul>
+    <li><strong>Freeze completeness — <code>check</code> fails on an unpinned frozen
+      test.</strong> A test file living under the suite tree that is <em>not</em> listed in
+      <code>suite.oracles</code> now fails <code>check</code>, closing the gap where an
+      unpinned (thus unfrozen, mutable) test file could sit beside the frozen ones and
+      escape the freeze.</li>
+    <li><strong>Timed-out gate subprocesses are killed as a group.</strong>
+      <code>runShell</code> now signals the gate command's process <em>group</em> on timeout,
+      so a gate that spawns children and then hangs no longer leaves orphaned processes
+      running after the driver moves on.</li>
+    <li><strong>The Ruby defect-valve assertion pattern.</strong> The assertion-preservation
+      matcher in <code>repair</code> could never match Minitest::Spec <code>must_*</code> /
+      <code>wont_*</code> expectations, so a Ruby scaffolding diff that actually touched an
+      assertion could have slipped the control. The pattern now matches that family.</li>
+    <li><strong>Documentation and skill corrections.</strong> Removed the non-existent
+      <code>--strict</code> flag and the <code>STATUS.md</code>-rendering claims from the docs
+      and skills, corrected the README build transcript to the driver's real output strings,
+      and brought the HTML reference / ledger-format / security pages in line with the
+      binary.</li>
+  </ul>
+
+  <h3 id="v0-5-0-migration">Migration</h3>
+  <p>No ledger-schema change; some gates now bite where they trusted a recorded value. No
+  field was added, removed, or renamed in <code>tests/intent-map.yaml</code>, so no edit is
+  required to parse an existing ledger. But a ledger that <em>narrated</em> a green gate it
+  cannot actually reproduce will now be refused:</p>
+  <ul>
+    <li><strong>Concurrent specs:</strong> ensure the implementation genuinely passes
+      <code>gates.race</code> live — the recorded <code>review.race_gate.exit_status</code> is
+      no longer trusted.</li>
+    <li><strong>Frozen suites:</strong> list <strong>every</strong> test file under the suite
+      tree in <code>suite.oracles</code> (pin it), or <code>check</code> now reports it as
+      unpinned.</li>
+    <li><strong>Fidelity blocks:</strong> any <code>fidelity:</code> block carrying a
+      <code>candidate_total</code> now has its arithmetic validated even without
+      <code>provenance: extracted</code>.</li>
+    <li><strong>Repaired legacy ledgers</strong> stay legacy after this release (they no
+      longer flip to new-format on an appended <code>history</code>) — no action required.</li>
+  </ul>
+
+  <p><a href="https://github.com/intentpkg/intentpkg/releases/tag/v0.5.0" target="_blank">v0.5.0 release on GitHub</a></p>
+</section>
+
+<section id="v0-4-0">
+  <h2 id="v0-4-0-heading">0.4.0 — 2026-07-03</h2>
+  <p>First public release. intentpkg moves from a private development repository to a public
+  one under its own GitHub org, with fresh history. This pass is release engineering,
+  decoupling from private infrastructure, and honesty — the pipeline's shape is unchanged.</p>
+
+  <h3 id="v0-4-0-added">Added</h3>
+  <ul>
+    <li><strong>GitHub Pages documentation</strong> — the guides and analyses render at
+      <a href="https://intentpkg.github.io/intentpkg/" target="_blank">intentpkg.github.io/intentpkg</a>
+      (source under <code>docs/</code>), including a CLI reference (<code>docs/reference.html</code>)
+      and a field-by-field ledger-format guide (<code>docs/ledger-format.html</code>). Relative
+      links within <code>docs/</code> keep working under the Pages base path.</li>
+    <li><strong><code>ledger_format</code> field</strong> — a forward-compatible, top-level
+      version marker on the ledger, so a future schema change can be detected instead of
+      silently mis-parsed. <em>Ledger-schema note:</em> existing ledgers omit the field and are
+      read as the current format; no migration is required for this release.</li>
+    <li><strong>Governance and CI</strong> — project governance docs and a
+      continuous-integration workflow that runs the regression suite and asserts the embedded
+      corpus matches the on-disk one.</li>
+  </ul>
+
+  <h3 id="v0-4-0-changed">Changed</h3>
+  <ul>
+    <li><strong>Renamed to <code>intentpkg</code> under the new org.</strong> The Go module
+      path is now <code>github.com/intentpkg/intentpkg</code> (was the bare
+      <code>intentpkg</code> module). Install with
+      <code>go install github.com/intentpkg/intentpkg@latest</code>, or clone from
+      <a href="https://github.com/intentpkg/intentpkg" target="_blank">github.com/intentpkg/intentpkg</a>.</li>
+    <li><strong>Self-maintaining version.</strong> The version the driver reports is now
+      derived automatically rather than a hand-maintained constant that could drift from the
+      release tag.</li>
+    <li><strong>Stack-aware defect valve.</strong> <code>repair</code>'s
+      assertion-preservation logic is now language-aware across all four verified stacks (it
+      was Go-only), so the frozen defect valve behaves consistently on Rust, Python, and Ruby
+      ledgers.</li>
+  </ul>
+
+  <h3 id="v0-4-0-fixed">Fixed</h3>
+  <ul>
+    <li><strong><code>bundle --out</code> data-loss guard.</strong> Bundling into an existing,
+      non-empty output directory no longer silently overwrites its contents; the driver
+      refuses rather than clobber.</li>
+    <li><strong>YAML block-scalar evidence preservation.</strong> Multi-line block-scalar
+      values in a ledger (e.g. pasted compile/race gate output recorded as review evidence)
+      are now round-tripped intact instead of being truncated or reflowed.</li>
+  </ul>
+
+  <h3 id="v0-4-0-removed">Removed</h3>
+  <ul>
+    <li><strong>kb-instance coupling and personal fixtures.</strong> The private kb-corpus
+      references and personal test fixtures are gone; the repository no longer depends on any
+      private infrastructure and reads cleanly to a stranger.</li>
+  </ul>
+
+  <p><a href="https://github.com/intentpkg/intentpkg/releases/tag/v0.4.0" target="_blank">v0.4.0 release on GitHub</a></p>
+</section>
 
 <section id="v0-3-0">
   <h2 id="v0-3-0-heading">0.3.0 — 2026-06-21</h2>

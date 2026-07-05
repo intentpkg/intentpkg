@@ -1,6 +1,9 @@
 package main
 
 import (
+	"os"
+	"path/filepath"
+	"sort"
 	"strings"
 	"testing"
 )
@@ -83,5 +86,74 @@ func TestStackAwareTestConv(t *testing.T) {
 		if _, ok := g.isDecl("func helper(t *testing.T) {"); ok {
 			t.Errorf("go isDecl should not match a non-Test func")
 		}
+	}
+}
+
+// TestIsNewFormat pins the format sniff after removing the append-mutated keys:
+// `history` / `change_events` / `derivation` (which `repair`/`evolve` bolt onto
+// ANY ledger) no longer flip a legacy ledger to new-format; only the structural,
+// authored-at-creation keys do.
+func TestIsNewFormat(t *testing.T) {
+	// append-mutated keys alone must stay LEGACY
+	legacy := []map[string]any{
+		{"history": []any{}},
+		{"history": []any{map[string]any{"kind": "defect_fix"}}, "intents": []any{}},
+		{"change_events": []any{}},
+		{"derivation": "llm"},
+		{"spec": "spec.md", "model": "x", "intents": []any{}}, // sgx-shaped top-level keys
+	}
+	for _, d := range legacy {
+		if isNewFormat(d) {
+			t.Errorf("must classify as legacy: %#v", d)
+		}
+	}
+	// structural keys must classify as NEW
+	newKeys := []string{"ledger_format", "spec_sha256", "derivation_notice", "suite"}
+	for _, k := range newKeys {
+		if !isNewFormat(map[string]any{k: "x"}) {
+			t.Errorf("key %q must classify as new-format", k)
+		}
+	}
+}
+
+// TestPinCompleteness proves the freeze-pin completeness discovery: every test
+// file under the tree that declares an intent test is enumerated, so one that is
+// present-but-unpinned is caught. Tests discoverTestFiles directly, then the
+// pinned/unpinned set difference the cmdCheck completeness loop computes.
+func TestPinCompleteness(t *testing.T) {
+	tree := t.TempDir()
+	write := func(name, body string) {
+		if err := os.WriteFile(filepath.Join(tree, name), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("a_test.go", "package e2e\nimport \"testing\"\nfunc Test_x_001_a(t *testing.T){}\n")
+	write("b_test.go", "package e2e\nimport \"testing\"\nfunc Test_x_002_b(t *testing.T){}\n")
+	write("helper.go", "package e2e\nfunc helper() {}\n") // no Test decl -> not a test file
+
+	conv := langConv("go")
+	got := discoverTestFiles(tree, conv)
+	if !got["a_test.go"] || !got["b_test.go"] {
+		t.Fatalf("discoverTestFiles missed a declared test file: %#v", got)
+	}
+	if got["helper.go"] {
+		t.Errorf("discoverTestFiles must not include a file with no intent-test decl")
+	}
+	if len(got) != 2 {
+		t.Fatalf("discoverTestFiles = %#v, want exactly {a_test.go, b_test.go}", got)
+	}
+
+	// the completeness fail path: the ledger pins only a_test.go, so b_test.go must
+	// be flagged as unpinned (freeze incomplete).
+	pinned := map[string]bool{"a_test.go": true}
+	var unpinned []string
+	for f := range got {
+		if !pinned[f] {
+			unpinned = append(unpinned, f)
+		}
+	}
+	sort.Strings(unpinned)
+	if len(unpinned) != 1 || unpinned[0] != "b_test.go" {
+		t.Fatalf("unpinned test files = %v, want [b_test.go]", unpinned)
 	}
 }

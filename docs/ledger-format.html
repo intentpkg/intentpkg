@@ -65,10 +65,20 @@ Where the two disagree today, the <a href="#divergences">divergence table</a> sa
   <h2>Location &amp; format detection</h2>
   <p>The driver looks for <code>&lt;repo&gt;/tests/intent-map.yaml</code>, then
   <code>&lt;repo&gt;/intent-map.yaml</code>. A ledger is <strong>new-format</strong> (this page) when
-  any of the top-level keys <code>spec_sha256</code>, <code>derivation_notice</code>,
-  <code>derivation</code>, <code>suite</code>, <code>history</code>, or <code>change_events</code>
-  is present; anything else takes the tolerant legacy path (rows need only an
+  any of the <em>structural, authored-at-creation</em> top-level keys
+  <code>ledger_format</code>, <code>spec_sha256</code>, <code>derivation_notice</code>, or
+  <code>suite</code> is present; anything else takes the tolerant legacy path (rows need only an
   <code>intent_id</code> and an existing <code>test_file</code>).</p>
+  <p><code>history</code>, <code>change_events</code>, and <code>derivation</code> are deliberately
+  <strong>not</strong> sniffed as format signals: <code>repair</code> and <code>evolve</code> append
+  them to <em>any</em> ledger (legacy included), so keying on them would silently flip a repaired
+  legacy ledger to new-format and thereafter mis-lint it. Format is decided only by keys a ledger is
+  born with — which is why <code>trials/sgx</code>, a legacy at-scale trial, stays legacy after a
+  repair appends a <code>history</code> block.</p>
+  <p>An optional top-level <code>ledger_format:</code> makes the schema version <em>explicit</em>
+  rather than sniffed (see <a href="#top-level">top-level fields</a>): the value <code>1</code> is
+  this schema and is accepted; any <em>other</em> value is reported as a note, never a failure — an
+  older driver does not reject a newer ledger out of hand, it proceeds with the checks it has.</p>
 </section>
 
 <section id="top-level">
@@ -76,6 +86,7 @@ Where the two disagree today, the <a href="#divergences">divergence table</a> sa
   <table>
     <thead><tr><th>field</th><th>required</th><th>enforced</th><th>meaning</th></tr></thead>
     <tbody>
+      <tr><td><code>ledger_format</code></td><td>no</td><td>note only</td><td>explicit schema-version marker; <code>1</code> is this format and its presence is a <a href="#location">new-format</a> signal; an unrecognized value is a note, never a failure. Absent ⇒ the format is sniffed from the other structural keys</td></tr>
       <tr><td><code>spec</code></td><td>no (default <code>spec.md</code>)</td><td>—</td><td>spec filename, resolved relative to <code>module_root</code></td></tr>
       <tr><td><code>spec_sha256</code></td><td>recommended</td><td>ratchet</td><td>hash of the spec this suite derives from; presence arms the <a href="#freeze">spec ratchet</a></td></tr>
       <tr><td><code>domain</code></td><td>convention</td><td>no</td><td><code>cli-tool</code> / <code>service</code> / <code>mcp-server</code> — selects the domain rules at authoring time; the validator never reads it</td></tr>
@@ -105,7 +116,8 @@ Where the two disagree today, the <a href="#divergences">divergence table</a> sa
     <li><strong><code>tier</code></strong> — <code>required</code> or <code>advisory</code>; rendered into the manifest line. Security and destructive-path intents are always <code>required</code>.</li>
     <li><strong><code>source_fields</code></strong> — the spec field paths this intent derives from (provenance; quote paths containing colons).</li>
     <li><strong><code>operators_used</code></strong> — a list of <code>- name: value</code> entries from the <a href="#operators">closed vocabulary</a>. Omit the key entirely when no operator applies: absence means "no claim", never "forbidden".</li>
-    <li><strong><code>interpretation_dependent</code></strong> — <code>true</code> when prose alone constrained the assertion. <em>Validated:</em> a truthy value requires a non-empty <code>assumptions</code> list (the documented default or the answered question), and the manifest line gains an <code>[interpretation-dependent]</code> badge.</li>
+    <li><strong><code>interpretation_dependent</code></strong> — <code>true</code> when prose alone constrained the assertion. <em>Validated:</em> a truthy value requires a non-empty <code>assumptions</code> list (see below), and the manifest line gains an <code>[interpretation-dependent]</code> badge.</li>
+    <li><strong><code>assumptions</code></strong> — the documented defaults or answered questions a prose-only assertion rests on. <em>Coupled to the flag:</em> an <code>interpretation_dependent</code> intent <strong>must</strong> carry a non-empty <code>assumptions</code> (a list, or a non-empty string) or <code>check</code> fails (<code>intent &lt;id&gt;: interpretation_dependent but no assumptions[]</code>); on a non-interpretation-dependent intent it is optional and unread.</li>
     <li><strong><code>orphan</code></strong> — added when an intent stops deriving from the spec: <code>{since, resolution: kept|retired, receipt}</code>. A <em>kept</em> orphan is still a live row and still requires its test.</li>
   </ul>
 
@@ -169,10 +181,19 @@ Where the two disagree today, the <a href="#divergences">divergence table</a> sa
   <code>merges_responses</code>, <code>tolerates_partial_failure</code>, or
   <code>times_out_in</code> triggers it. When triggered, <code>check</code> demands executed
   evidence in <code>suite.review.race_gate</code> (command, pasted output, exit status
-  <code>0</code>), and <code>build</code> re-runs the race gate live unless the recorded run
-  already passed. When not triggered, record <code>triggered_by: "not triggered"</code>. A fourth,
-  judgment-side trigger — concurrency described in the spec's <code>## patterns</code> prose — is
-  the reviewer's to apply; the validator cannot see prose.</p>
+  <code>0</code>), and <code>build</code> <strong>re-runs the race gate live whenever it is
+  triggered</strong> — it no longer trusts the recorded <code>race_gate.exit_status</code>.
+  The one skip (no redundant second run) fires only when <code>gates.race</code> is
+  byte-identical to <code>gates.test</code> <em>and</em> the stack has no separate detector
+  invocation (Rust/Python/Ruby — every trial of each sets them equal by design). On a
+  stack with a real detector (Go, or an empty/unrecognized <code>stack:</code>), an
+  identical <code>gates.race</code>/<code>gates.test</code> pair is <strong>refused</strong>,
+  not skipped — a Go ledger's race command must actually invoke the detector (e.g.
+  <code>go test -race</code>), or <code>build</code> fails with "gates.race is identical to
+  gates.test". When not triggered, record <code>triggered_by: "not triggered"</code>. A
+  fourth, judgment-side trigger — concurrency described in the spec's
+  <code>## patterns</code> prose — is the reviewer's to apply; the validator cannot see
+  prose.</p>
 </section>
 
 <section id="review">
@@ -209,9 +230,12 @@ Where the two disagree today, the <a href="#divergences">divergence table</a> sa
   the old recorded hashes and put the <em>new</em> <code>spec_sha256</code> /
   <code>manifest_sha256</code> on the event itself. The error messages instruct the second.</p>
   <p><strong>Repair note:</strong> the defect valve (<code>intentpkg repair</code>) rewrites a
-  frozen file and records the new hash in its history entry, but does <em>not</em> update
-  <code>suite.oracles</code> or <code>regression/oracles.sha1</code> — re-pin them, or the next
-  <code>check</code> fails on the mismatch by design.</p>
+  frozen file, records the new hash in its <code>defect_fix</code> history entry, and
+  <strong>re-pins the ledger's matching <code>suite.oracles</code> entry</strong> to the new hash,
+  so <code>check</code> passes on the repaired tree without a manual edit. It does <em>not</em>
+  touch the independent <code>regression/oracles.sha1</code> cross-check — for an oracle inside the
+  driver repo, re-pin that too, or the next <code>check</code>/<code>verify</code> trips the
+  cross-check by design.</p>
 </section>
 
 <section id="history">
@@ -229,9 +253,12 @@ Where the two disagree today, the <a href="#divergences">divergence table</a> sa
 
 <section id="fidelity">
   <h2>The fidelity block (extracted specs)</h2>
-  <p>Armed by <code>provenance: extracted</code> — the describe-from-existing-code path. The
-  candidate suite must run against the <em>original</em> code
-  (<code>intentpkg fidelity</code>), and the ledger must record the partition:</p>
+  <p>Armed by <code>provenance: extracted</code> — the describe-from-existing-code path — <em>or</em>
+  by the presence of a <code>candidate_total</code> in the <code>fidelity:</code> block itself
+  (describe never emits a <code>provenance:</code> field, so a measured round-trip's numbers would go
+  unvalidated if provenance were the only trigger). The candidate suite must run against the
+  <em>original</em> code (<code>intentpkg fidelity</code>), and the ledger must record the
+  partition:</p>
   <pre><code>provenance: extracted
 fidelity:
   candidate_total: 16     # positive int

@@ -15,6 +15,7 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 	"syscall"
@@ -83,6 +84,13 @@ func runShell(cmd, dir string, timeoutSec int) (int, string, error) {
 	defer cancel()
 	c := exec.CommandContext(ctx, "sh", "-c", cmd)
 	c.Dir = dir
+	// Put the command in its own process group and, on ctx cancel/timeout, SIGKILL
+	// the WHOLE group (not just `sh`), so a timed-out `go test` subtree can't leave
+	// orphans holding the output pipe. WaitDelay bounds Wait() so Run() can never
+	// block forever on such an orphan even if the group kill races.
+	c.SysProcAttr = sysProcAttr()
+	c.Cancel = func() error { return killProcGroup(c) }
+	c.WaitDelay = 10 * time.Second
 	var buf bytes.Buffer
 	c.Stdout = &buf
 	c.Stderr = &buf
@@ -134,6 +142,43 @@ func moduleRootDir(repo string, data map[string]any) string {
 		return mr
 	}
 	return repo
+}
+
+// oracleFileRe captures the `file:` field of a flow-map oracle pin line
+// ("- {file: X, sha256: Y}", any spacing); oracleShaRe captures the `sha256:`
+// prefix so only the hex is swapped. Both are line-scoped by updateOraclePin.
+var (
+	oracleFileRe = regexp.MustCompile(`file:\s*([^,}\s]+)`)
+	oracleShaRe  = regexp.MustCompile(`(sha256:\s*)[0-9a-fA-F]+`)
+)
+
+// updateOraclePin rewrites, in place, the sha256 of the oracle-pin line whose
+// file basename == fileBase to newSha. Only lines carrying BOTH `file:` and
+// `sha256:` (a flow-map pin) are touched, so a spec_sha256 / manifest_sha256 /
+// new_sha256 line is never disturbed. No matching line -> a silent no-op (a
+// fixture with no suite.oracles keeps its exact bytes).
+func updateOraclePin(ledger, fileBase, newSha string) error {
+	b, err := os.ReadFile(ledger)
+	if err != nil {
+		return err
+	}
+	lines := strings.Split(string(b), "\n")
+	changed := false
+	for i, ln := range lines {
+		if !strings.Contains(ln, "file:") || !strings.Contains(ln, "sha256:") {
+			continue
+		}
+		fm := oracleFileRe.FindStringSubmatch(ln)
+		if fm == nil || filepath.Base(strings.TrimSpace(fm[1])) != fileBase {
+			continue
+		}
+		lines[i] = oracleShaRe.ReplaceAllString(ln, "${1}"+newSha)
+		changed = true
+	}
+	if !changed {
+		return nil
+	}
+	return os.WriteFile(ledger, []byte(strings.Join(lines, "\n")), 0o644)
 }
 
 func appendHistoryEntry(ledger, entry string) error {
@@ -189,7 +234,59 @@ func cmdFidelity(repoArg string) {
 
 // ── build (the gate) ─────────────────────────────────────────────────────────
 
-func cmdBuild(repoArg string, noReview, skipCheck bool) {
+// raceConcurrencyOps is the operator set whose presence in ANY intent's
+// operators_used arms the race gate (concurrency semantics that a -race run must
+// clear). Shared by check (evidence requirement) and build (live re-verification).
+var raceConcurrencyOps = map[string]bool{
+	"merges_responses":          true,
+	"tolerates_partial_failure": true,
+	"times_out_in":              true,
+}
+
+// raceTriggered reports whether any intent uses a concurrency operator, i.e. the
+// race gate is required for this ledger. It inspects each intent's operators_used
+// entries (either a `{op: arg}` mapping or a bare `op` scalar).
+func raceTriggered(intents []any) bool {
+	for _, itAny := range intents {
+		it, ok := itAny.(map[string]any)
+		if !ok {
+			continue
+		}
+		ops, _ := it["operators_used"].([]any)
+		for _, opAny := range ops {
+			key := ""
+			if opm, ok := opAny.(map[string]any); ok {
+				key = firstKey(opm)
+			} else {
+				key = toStr(opAny)
+			}
+			if raceConcurrencyOps[key] {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// raceStackHasNoDetector reports whether a stack's toolchain has no distinct
+// race-detector invocation, so its `gates.race` is legitimately expected to be
+// byte-identical to `gates.test` — true for Rust/Python/Ruby (verified against
+// every trial of each stack in this repo: rustcli/rustsvc/pycli/rubycli all
+// set gates.race == gates.test). Go — and any empty/unrecognized stack, the
+// same fallback langConv and assertReFor already use — DOES have one
+// (`go test -race`), so it is NOT in this set: every real Go trial's race
+// command differs from its test command, and an identical pair is a
+// misconfigured (or narration-defeating) ledger, not "no sanitizer available".
+func raceStackHasNoDetector(stack string) bool {
+	switch strings.ToLower(strings.TrimSpace(stack)) {
+	case "rust", "python", "ruby":
+		return true
+	default: // go, "", unrecognized -> the go convention
+		return false
+	}
+}
+
+func cmdBuild(repoArg string, noReview, skipCheck bool, gateTimeout int) {
 	repo, _ := filepath.Abs(repoArg)
 	if fi, e := os.Stat(repo); e != nil || !fi.IsDir() {
 		die("repo not found: " + repo)
@@ -267,10 +364,17 @@ func cmdBuild(repoArg string, noReview, skipCheck bool) {
 	moduleRootTruthy := pyTruthy(data["module_root"])
 	gates := getMap(data, "gates")
 
+	// Gate execution timeouts (seconds). Defaults: 300 for the fast compile/static
+	// gate, 600 for the behavioral + race gates. --gate-timeout (>0) overrides both.
+	compileTimeout, behavioralTimeout := 300, 600
+	if gateTimeout > 0 {
+		compileTimeout, behavioralTimeout = gateTimeout, gateTimeout
+	}
+
 	if len(missing) == 0 && pyTruthy(cg["command"]) && moduleRootTruthy {
 		mr := moduleRootDir(repo, data)
 		cmd := toStr(cg["command"])
-		rc, _, execErr := runShell(cmd, mr, 300)
+		rc, _, execErr := runShell(cmd, mr, compileTimeout)
 		if execErr != nil {
 			addM(fmt.Sprintf("could not re-execute compile gate `%s`: %v", cmd, execErr))
 		} else if rc != 0 {
@@ -278,47 +382,67 @@ func cmdBuild(repoArg string, noReview, skipCheck bool) {
 				"(recorded %s) — narrated/stale gate", cmd, rc, pyStr(cg["exit_status"])))
 		}
 
+		// behavioralRan records that the behavioral (test) gate actually executed
+		// LIVE and green in THIS build — the only thing the race gate may lean on to
+		// avoid a redundant second run when race and test share a command.
+		behavioralRan := false
 		if len(missing) == 0 && pyTruthy(gates["test"]) {
 			tc := toStr(gates["test"])
-			rc, _, execErr := runShell(tc, mr, 600)
+			rc, _, execErr := runShell(tc, mr, behavioralTimeout)
 			if execErr != nil {
 				addM(fmt.Sprintf("could not run behavioral gate `%s`: %v", tc, execErr))
 			} else if rc != 0 {
 				addM(fmt.Sprintf("behavioral gate `%s` exited %d "+
 					"— the frozen suite does not pass on the built implementation", tc, rc))
+			} else {
+				behavioralRan = true
 			}
 		}
 
-		triggers := false
-		raceOps := map[string]bool{"merges_responses": true, "tolerates_partial_failure": true, "times_out_in": true}
-		for _, itAny := range intents {
-			it, ok := itAny.(map[string]any)
-			if !ok {
-				continue
-			}
-			ops, _ := it["operators_used"].([]any)
-			for _, opAny := range ops {
-				key := ""
-				if opm, ok := opAny.(map[string]any); ok {
-					key = firstKey(opm)
-				} else {
-					key = toStr(opAny)
-				}
-				if raceOps[key] {
-					triggers = true
-				}
-			}
-		}
-		rg := getMap(review, "race_gate")
-		if triggers {
-			if pyStr(rg["exit_status"]) != "0" && pyTruthy(gates["race"]) {
-				rcmd := toStr(gates["race"])
-				rc, _, execErr := runShell(rcmd, mr, 600)
-				if execErr != nil {
-					addM(fmt.Sprintf("could not run race gate `%s`: %v", rcmd, execErr))
-				} else if rc != 0 {
-					addM(fmt.Sprintf("race gate `%s` exited %d "+
-						"(concurrency operators present; -race must pass)", rcmd, rc))
+		// Race gate: when a concurrency operator is present the build NEVER trusts
+		// the recorded race_gate.exit_status (check already forces it to 0 for a
+		// passing ledger, so trusting it would be pure narration). Instead it
+		// independently re-verifies -race LIVE, exactly like the compile/behavioral
+		// gates above.
+		if raceTriggered(intents) {
+			raceCmd := toStr(gates["race"])
+			testCmd := toStr(gates["test"])
+			switch {
+			case raceCmd == "":
+				addM("race gate is triggered (concurrency operators present) but " +
+					"gates.race is empty (no command to execute)")
+			case raceCmd == testCmd && !raceStackHasNoDetector(toStr(data["stack"])):
+				// This stack (Go, or an unrecognized/empty stack — the same
+				// default every other stack-aware check in this driver falls back
+				// to) HAS a distinct race-detector invocation (`-race`). A
+				// `gates.race` byte-identical to `gates.test` here is not "no
+				// sanitizer available" — every real Go trial's race command differs
+				// from its test command — so treating it as already-covered would
+				// let a ledger silently disable the live race re-verification this
+				// gate exists to provide. Fail closed instead of skipping.
+				addM(fmt.Sprintf("race gate is triggered (concurrency operators present) but "+
+					"gates.race is identical to gates.test (%s) — this stack has a distinct "+
+					"race detector; point gates.race at it (e.g. `go test -race ./...`) instead "+
+					"of the plain behavioral command", pyReprAny(testCmd)))
+			case raceCmd == testCmd && behavioralRan:
+				// A stack with no separate detector invocation (Rust/Python/Ruby,
+				// verified against every trial of each in this repo): the behavioral
+				// command already ran LIVE and green this build. No narration is
+				// trusted here — nothing below came from the ledger's recorded
+				// exit_status — so there is nothing left to re-verify.
+			default:
+				rc, out, execErr := runShell(raceCmd, mr, behavioralTimeout)
+				if execErr != nil || rc != 0 {
+					tail := out
+					if len(tail) > 600 {
+						tail = tail[len(tail)-600:]
+					}
+					reason := fmt.Sprintf("exited %d", rc)
+					if execErr != nil {
+						reason = fmt.Sprintf("exited (%v)", execErr)
+					}
+					addM(fmt.Sprintf("re-executed race gate `%s` %s "+
+						"(concurrency operators present; -race must pass)\n%s", raceCmd, reason, tail))
 				}
 			}
 		}
@@ -387,11 +511,6 @@ func cmdBuild(repoArg string, noReview, skipCheck bool) {
 		suffix = " (via recorded --no-review exception)"
 	}
 	fmt.Printf("build gate PASSED for %s%s\n", filepath.Base(repo), suffix)
-	domain := "<domain>"
-	if v, ok := data["domain"]; ok {
-		domain = pyStr(v)
-	}
-	_ = domain
 	name := filepath.Base(repo)
 	fmt.Println("next: run the build skill in a builder context (a build-role bundle):")
 	fmt.Printf("  intentpkg bundle %s/spec.md --role build --out /tmp/%s-build --target %s\n", name, name, name)
@@ -399,6 +518,20 @@ func cmdBuild(repoArg string, noReview, skipCheck bool) {
 }
 
 // ── drill (mutation) ─────────────────────────────────────────────────────────
+
+// isTestFileName reports whether base looks like a test file for the stack's
+// convention (so the mutation drill never mutates the oracle itself): every stack
+// uses <name>_test<ext> (Go: *_test.go), and the snake_case stacks additionally
+// use test_<name><ext>.
+func isTestFileName(base string, conv testConv) bool {
+	if strings.HasSuffix(base, "_test"+conv.ext) {
+		return true
+	}
+	if conv.ext != ".go" && strings.HasPrefix(base, "test_") && strings.HasSuffix(base, conv.ext) {
+		return true
+	}
+	return false
+}
 
 func cmdDrill(repoArg string) {
 	repo, _ := filepath.Abs(repoArg)
@@ -413,16 +546,43 @@ func cmdDrill(repoArg string) {
 	testCmd := toStr(gates["test"])
 	mr := moduleRootDir(repo, data)
 
-	all, _ := filepath.Glob(filepath.Join(mr, "*.go"))
-	var srcs []string
-	for _, p := range all {
-		if !strings.HasSuffix(p, "_test.go") {
-			srcs = append(srcs, p)
-		}
+	// Source discovery is stack-aware: the mutation swaps (==/!=, <=/<, &&/|| …) are
+	// valid across Go/Rust/Python/Ruby, so we mutate the stack's source extension
+	// (from the ledger's top-level `stack:`), not a hardcoded *.go. Files under the
+	// frozen suite tree and test-named files are excluded — they are the oracle,
+	// not the implementation under test.
+	conv := langConv(toStr(data["stack"]))
+	suite := getMap(data, "suite")
+	treeRel := "e2e"
+	if pyTruthy(suite["tree"]) {
+		treeRel = toStr(suite["tree"])
 	}
+	tree := filepath.Join(mr, treeRel)
+
+	var srcs []string
+	filepath.WalkDir(mr, func(p string, d os.DirEntry, err error) error {
+		if err != nil {
+			return nil
+		}
+		if d.IsDir() {
+			if p != mr {
+				base := filepath.Base(p)
+				if p == tree || strings.HasPrefix(base, ".") ||
+					base == "target" || base == "node_modules" || base == "__pycache__" {
+					return filepath.SkipDir
+				}
+			}
+			return nil
+		}
+		if !strings.HasSuffix(p, conv.ext) || isTestFileName(filepath.Base(p), conv) {
+			return nil
+		}
+		srcs = append(srcs, p)
+		return nil
+	})
 	sort.Strings(srcs)
 	if len(srcs) == 0 {
-		die(fmt.Sprintf("no implementation source (*.go) to mutate under %s", mr))
+		die(fmt.Sprintf("no implementation source (*%s) to mutate under %s", conv.ext, mr))
 	}
 
 	drillCmd := testCmd
@@ -463,7 +623,8 @@ func cmdDrill(repoArg string) {
 		}
 	}
 	const cap = 40
-	capped := len(sites) > cap
+	totalSites := len(sites) // true pre-cap site count, for an honest "of N" in the tail
+	capped := totalSites > cap
 	if capped {
 		sites = sites[:cap]
 	}
@@ -496,7 +657,7 @@ func cmdDrill(repoArg string) {
 	}
 	tail := ""
 	if capped {
-		tail = fmt.Sprintf("; sampled first %d of %d+ sites", cap, len(sites)+1)
+		tail = fmt.Sprintf("; sampled first %d of %d sites", cap, totalSites)
 	}
 	fmt.Printf("mutation drill %s: %d/%d killed (kill score %.2f)%s\n", filepath.Base(repo), killed, total, score, tail)
 	for _, s := range survived {
@@ -593,8 +754,15 @@ func cmdRepair(repoArg, frozen, proposed, compileCmd, fromDir string) {
 	}
 	disarm() // success — keep the new bytes
 
-	// 5. record a defect_fix entry in the ledger history
 	newSha, _ := sha256File(frozenP)
+
+	// 5a. keep the ledger self-consistent: re-pin the suite.oracles entry for the
+	// repaired file to its new sha, so a subsequent `intentpkg check` passes without
+	// a manual pin edit. A no-op when there is no matching oracle entry (e.g. the
+	// minimal defect-valve fixture has no suite.oracles) — never an error.
+	_ = updateOraclePin(ledger, filepath.Base(frozenP), newSha)
+
+	// 5b. record a defect_fix entry in the ledger history
 	entry := "  - kind: defect_fix\n" +
 		fmt.Sprintf("    file: %s\n", filepath.Base(frozenP)) +
 		fmt.Sprintf("    new_sha256: %s\n", newSha) +

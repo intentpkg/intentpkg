@@ -153,21 +153,27 @@ row per behaviour, each pinned to the spec fields it came from:
     interpretation_dependent: false
 ```
 
-And the build gate is executed, not narrated. Illustrative transcript (the
-strings are the driver's real output):
+And the build gate is executed, not narrated — the strings below are the
+driver's real output. A build refused because the review has not reached a
+`ready` verdict:
 
 ```console
 $ intentpkg build ./myapp          # review not yet at a ready verdict
 build REFUSED — the review gate is not satisfied:
-  ✗ review.verdict is "not_ready" (expected "ready")
-  ✗ review.compile_gate.exit_status missing (no executed compile evidence)
+  ✗ review verdict is 'not_ready', need 'ready'
 
-fix: run the TEST stage's review context to a `ready` verdict with an
-executed compile gate, or pass --no-review to record an explicit, audited
-exception (never a silent skip).
+fix: run the TEST stage's review context to a `ready` verdict with an executed compile gate, or pass --no-review to record an explicit, audited exception (never a silent skip).
+```
 
+and, once the review lands `ready` and every gate re-executes green, the pass
+(the driver then prints the next builder-bundle step):
+
+```console
 $ intentpkg build ./myapp          # after review lands ready; gates re-executed live
 build gate PASSED for myapp
+next: run the build skill in a builder context (a build-role bundle):
+  intentpkg bundle myapp/spec.md --role build --out /tmp/myapp-build --target myapp
+  # then point the builder agent at the bundle; it implements to green against the frozen tests.
 ```
 
 ## using it on your own project

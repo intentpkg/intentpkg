@@ -1,5 +1,6 @@
 # new-format single-ledger fixture — see regression/README.md. Kept consistent
 # so `intentpkg check` passes; the harness also asserts a tampered copy FAILS.
+ledger_format: 1
 spec: spec.md
 spec_sha256: 32eb0838d87ed6fb1ba6377c26374dd5d76d7cd0ee6230f9962e9a725eefc46b
 domain: cli-tool

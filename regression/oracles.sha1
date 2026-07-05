@@ -1,7 +1,11 @@
 # oracles.sha1 — sha256 pins for every frozen test file of every golden.
+# NOTE: the digests here are sha256, NOT sha1. The filename says "sha1" for
+# historical reasons only; the file was never renamed to avoid a risky
+# cross-cutting change. Every line is `<sha256>  <repo-relative path>` (two
+# spaces), the exact format `sha256sum` emits — do not be misled by the name.
 # Verified by regression/run.sh and by `intentpkg verify`. A pin changes
 # only alongside a recorded ledger defect_fix or change_event; a quiet edit
-# fails this manifest. Format: <sha256>  <repo-relative path>
+# fails this manifest.
 a0dce024f652baf83346df9bae8a0e767e836e4d9b1b308802392c710d1250df  trials/kv/e2e/kv_test.go
 9e466704d9107aaf8651812b68eecedd132e05862b55de4743314b12af185c30  trials/kv-evolution/e2e/kv_test.go
 a0dce024f652baf83346df9bae8a0e767e836e4d9b1b308802392c710d1250df  trials/kv-xmodel/e2e/kv_test.go
@@ -13,6 +17,7 @@ a0dce024f652baf83346df9bae8a0e767e836e4d9b1b308802392c710d1250df  trials/kv-haik
 30a01864e3f4f7a4382a8752f65c6cf70353d46fc9e0617d3407c0a3a7470dd4  trials/multi-haiku/e2e/multi_test.go
 42e02a1a1797a9b6767fbdfc4f4fab393e8def7d38e3f188d4395479d7ae74bb  trials/noteapi-sonnet/e2e/noteapi_test.go
 0132490ed69b80a67bf05508125e386af3c6cb21c4bd0b11144d145ac2d7008b  regression/cases/ledger-newformat/e2e/nf_test.go
+f40092242d8dec30a3313e631a8a96a33e7e64ba79526f0a3fcfb9f6a46d5f97  regression/cases/race-narrated/e2e/race_test.go
 52cbeadc1a934d4e149ccb60b8a8e27d8272de468d81fd61454842ab74374980  trials/tdo/e2e/tdo_test.go
 e89a2b9a4bd7dc5ae2460a1b19b18c280dd795840d46c049ef1cb18aaa409f09  trials/httpd/e2e/httpd_test.go
 a9383a78f96955b777068fc098777a52dfbb4919210c1a36f56962e1131acf22  trials/mcpcalc/e2e/mcpcalc_test.go
@@ -34,3 +39,35 @@ c01f8994758dc06312769216f57fa8e3c87a89b6640627513d6091b77d716f19  trials/rustcli
 95ac4810c57fb337ec9deda9f73c2bf3c6d797aaeecb3f4cb670bbad0c1e1915  trials/rustsvc-gpt-5.5/tests/rkvd_test.rs
 386bd9b6339ac968cd22aa70acfabe7d5c07ee66d1947be1f37a5f22ba336289  trials/pycli-gpt-5.5/tests/pykv_test.py
 089c21acd9e2f1bbb56d900719640b18bc01d68f3bb0a0810ef641037a070f67  trials/rubycli-gpt-5.5/tests/rbkv_test.rb
+# sgx (at-scale, ~97 intents): the module keeps TWO byte-identical copies of its
+# frozen suite — tests/ (authored) and src/e2e/ (the built module's tree). Both
+# copies are pinned here so a quiet edit to EITHER, and any divergence BETWEEN
+# them, fails `verify`. The hash pairs below are identical by construction.
+89a5127d6c201f2005815d1c1c0f674734e9e4626b22abfd55c957c00e9c4f9a  trials/sgx/tests/config_test.go
+c79df054945327bf2b4b347e517e6c7a3a5a953ba1c56a087a51900b4a6edea4  trials/sgx/tests/events_test.go
+7caa229335a058ff24cbabcd793eae1ad8529f68c26677703376398bc837e4ae  trials/sgx/tests/exit_codes_test.go
+5bddca6db14e84dec357577c2be26c6a84b4244790e54f65edf9aa2ae9773cba  trials/sgx/tests/experiments_test.go
+6c202a74da46a7f624f90e4d7b676eba36afb44d1308e6edc1082b5a124cd9e1  trials/sgx/tests/gates_test.go
+8faa918c4566ab29e31c98ce416377fb2d59f7f2eee1c307642750383d311c00  trials/sgx/tests/global_test.go
+0dc2d63e4900e2f7cf083f137647cd8c450f832d80feddcb9d7e2bcd18fc63a4  trials/sgx/tests/helpers_test.go
+396ab26493446c6acb85c1a01596f1cf34df1f4baaddc167d1db0d0d9b748717  trials/sgx/tests/help_version_test.go
+5191c495d27266ae62586ed1453bebf2949bb7609ef129e1fe9fe8abe01be131  trials/sgx/tests/holdouts_layers_segments_test.go
+43022193070035c5671224b4aaf50e4d974af0f65ae657dfbc1d16770d3a26db  trials/sgx/tests/metrics_test.go
+6fad6a8a32e55f15cb6ab0b0c022a1346ac569ea3d350418787f15764241ac8c  trials/sgx/tests/pagination_test.go
+abfbd93149d0504714f43040a3c6b9df8b2ae8183bf8bfc6e3d5663120ba0f3f  trials/sgx/tests/perf_security_test.go
+83758225edea52610d1008265286b518cc46adb51050483a96d4993b8d48b132  trials/sgx/tests/required_args_test.go
+b9d199b530cfe8bc70ae939b08a48574323f9142f7a262c130fbde1270f7e922  trials/sgx/tests/structural_test.go
+89a5127d6c201f2005815d1c1c0f674734e9e4626b22abfd55c957c00e9c4f9a  trials/sgx/src/e2e/config_test.go
+c79df054945327bf2b4b347e517e6c7a3a5a953ba1c56a087a51900b4a6edea4  trials/sgx/src/e2e/events_test.go
+7caa229335a058ff24cbabcd793eae1ad8529f68c26677703376398bc837e4ae  trials/sgx/src/e2e/exit_codes_test.go
+5bddca6db14e84dec357577c2be26c6a84b4244790e54f65edf9aa2ae9773cba  trials/sgx/src/e2e/experiments_test.go
+6c202a74da46a7f624f90e4d7b676eba36afb44d1308e6edc1082b5a124cd9e1  trials/sgx/src/e2e/gates_test.go
+8faa918c4566ab29e31c98ce416377fb2d59f7f2eee1c307642750383d311c00  trials/sgx/src/e2e/global_test.go
+0dc2d63e4900e2f7cf083f137647cd8c450f832d80feddcb9d7e2bcd18fc63a4  trials/sgx/src/e2e/helpers_test.go
+396ab26493446c6acb85c1a01596f1cf34df1f4baaddc167d1db0d0d9b748717  trials/sgx/src/e2e/help_version_test.go
+5191c495d27266ae62586ed1453bebf2949bb7609ef129e1fe9fe8abe01be131  trials/sgx/src/e2e/holdouts_layers_segments_test.go
+43022193070035c5671224b4aaf50e4d974af0f65ae657dfbc1d16770d3a26db  trials/sgx/src/e2e/metrics_test.go
+6fad6a8a32e55f15cb6ab0b0c022a1346ac569ea3d350418787f15764241ac8c  trials/sgx/src/e2e/pagination_test.go
+abfbd93149d0504714f43040a3c6b9df8b2ae8183bf8bfc6e3d5663120ba0f3f  trials/sgx/src/e2e/perf_security_test.go
+83758225edea52610d1008265286b518cc46adb51050483a96d4993b8d48b132  trials/sgx/src/e2e/required_args_test.go
+b9d199b530cfe8bc70ae939b08a48574323f9142f7a262c130fbde1270f7e922  trials/sgx/src/e2e/structural_test.go

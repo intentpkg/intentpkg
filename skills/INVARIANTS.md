@@ -1,6 +1,6 @@
 ---
 name: invariants
-version: 1.0.0   # 1.0.0: first bundled preamble (v8 migration; absorbs the cross-stage rules the legacy stage skills each restated)
+version: 1.0.1   # 1.0.1: doc-honesty — dropped the phantom `--strict` pause claim (the driver has no such flag and never pauses); 1.0.0: first bundled preamble (v8 migration; absorbs the cross-stage rules the legacy stage skills each restated)
 description: The cross-stage invariants, shipped FIRST in every bundle so an agent reading bundle files in order meets them before any stage skill. Not a stage skill — nothing here tells you what to produce; it tells you what must stay true while you produce it. Each invariant is stated tight, with a pointer to its canonical home; stage skills reference this file and never restate it.
 
 ---
@@ -94,8 +94,9 @@ canonical: the owning artifact (the ledger for test-side decisions,
 
 verdicts have no middle tier — there is no needs_work anywhere in the
 system. a stage either proceeds, with flagged items recorded in STATUS, or
-stops with a reason. `--strict` restores mid-pipeline pauses for cautious
-users; the default never parks work in a third state.
+stops with a reason. the driver never pauses mid-pipeline — it runs the
+gates and reports; pacing between stages is the agent runtime's to control.
+the default never parks work in a third state.
 canonical: `intentpkg.html` (#quickstart).
 
 ## context separation

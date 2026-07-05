@@ -1,6 +1,6 @@
 ---
 name: skill-review
-version: 2.0.0   # 2.0.0: scope change — hook-fired meta-gate on any skills/ or domains/ diff (including this file); proceed-or-stop verdict as PR comment / commit trailer; no committed skill-review.yaml
+version: 2.0.1   # 2.0.1: doc-honesty — dropped the phantom `--strict` pause claim (the driver has no such flag and never pauses); 2.0.0: scope change — hook-fired meta-gate on any skills/ or domains/ diff (including this file); proceed-or-stop verdict as PR comment / commit trailer; no committed skill-review.yaml
 description: The meta-gate on the product's program text. Runs (CI/regression-enforced; an automatic git hook is roadmap) on any diff under skills/ or domains/ — including this file itself — in a fresh context, by default a different model family from the editor. Checks version bumps, each stage skill's I/O contract, the cross-stage invariants in skills/INVARIANTS.md, and (load-bearing) a machine-captured green run of the regression suite; corpus edits additionally pass the identifier-preservation check. Verdict is proceed-or-stop, landed as a PR comment or commit trailer with the pasted output inline.
 ---
 
@@ -96,8 +96,8 @@ context is the point.
 6. **verdict: proceed or stop.** there is no middle tier. findings that
    break no contract become **flagged items recorded in the verdict**
    (and surfaced in STATUS) — the change proceeds with them on the
-   record; `--strict` restores a pause on flags for cautious
-   maintainers. a failed check, a red regression case, or missing
+   record; nothing pauses on a flag (this review runs as CI, not an
+   interactive gate). a failed check, a red regression case, or missing
    evidence stops the change. if a human overrides a stop, that is
    their call to make, and it lands as a consent receipt
    (`{decision, options_presented, chosen, rationale, decided_by,

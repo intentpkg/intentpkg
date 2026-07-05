@@ -1,6 +1,6 @@
 ---
 name: build
-version: 2.0.0   # 2.0.0: the BUILD stage skill — absorbs generate 1.1.0 + iterate 1.2.0 per the intentpkg.html migration map
+version: 2.0.1   # 2.0.1: doc-honesty — build-lock.yaml schema matches the driver's real keys (model_ids/corpus_sha256/dates/skills/driver_version), dropped phantom `--strict`/driver-regenerates-STATUS claims; 2.0.0: the BUILD stage skill — absorbs generate 1.1.0 + iterate 1.2.0 per the intentpkg.html migration map
 description: Implement the spec against the frozen tests and iterate to green. The builder context — by default a cheaper model than the author (the two-LLM split) — receives the spec, the frozen test tree, and the ledger, never the authoring rationale. Plan-first checkpointed generation, full-suite iteration race-first on concurrent specs, failure classification with root-cause clustering, code-only fixes, honest stop-early with a punch list. Writes BUILD-REPORT.md (the single build artifact) and build-lock.yaml. Runs only against a ready, evidenced review block in the ledger.
 
 ---
@@ -65,8 +65,8 @@ a defect in this skill — when it fires, the honest move is to stop early
 with a precise punch list, not to keep grinding or to declare a soft
 success. there is no middle verdict anywhere in this system: a build
 ends **green** or **stopped_early**, and anything in between is a green
-build with flagged items recorded in STATUS (`--strict` turns those
-flags back into pauses).
+build with flagged items recorded in STATUS (the driver never pauses on
+them; pacing between stages is the agent runtime's to control).
 
 ## precondition — a ready review block
 
@@ -239,14 +239,16 @@ decisions and the punch list operate on clusters.
 
 10. **write the artifacts.** finalize `BUILD-REPORT.md` (shape below) —
     on stop-early, the punch list; on green too, the mandatory
-    uncertainties section. write `build-lock.yaml`. as a final
+    uncertainties section. `build-lock.yaml` is already present — the driver
+    emitted it at bundle time (schema below); leave its harness slots to the
+    harness, never hand-author a competing file. as a final
     mechanical self-check, re-hash the frozen tree against the freeze
-    receipt — proof, not memory, that no test changed. refresh the
-    STATUS line from the report's facts: one line, verdict plus
-    verbatim gate evidence, flagged items listed. STATUS is a generated
-    surface — the driver regenerates it; a manual run refreshes it from
-    `BUILD-REPORT.md` facts only, never from claims without pasted
-    evidence behind them.
+    receipt — proof, not memory, that no test changed. if you keep a
+    STATUS line, refresh it from the report's facts: one line, verdict
+    plus verbatim gate evidence, flagged items listed. STATUS is an
+    OPTIONAL agent-written surface — the driver writes none of it; you
+    refresh it from `BUILD-REPORT.md` facts only, never from claims
+    without pasted evidence behind them.
 
 ## the defect valve — routing only
 
@@ -338,28 +340,32 @@ uncertainties_for_skill_maintainers:
   - "<one line each>"
 ```
 
-- `build-lock.yaml` — provenance, so any repo answers "which skills and
-  models produced my frozen tests?" mechanically:
+- `build-lock.yaml` — provenance, so any repo answers "which skills,
+  corpus, and models produced my frozen tests?" mechanically. **the driver
+  writes this file** at bundle time (`intentpkg bundle … --target <repo>`)
+  with exactly the keys below; the agent harness later stamps the null slots
+  (`dates.frozen`/`dates.built` and every `model_ids` entry) from its own API
+  metadata. never hand-author a competing shape — the harness fills only the
+  driver's keys:
 
 ```yaml
-bundle_hashes:
-  <bundle or input>: <content hash>   # as the bundler emits them
-skill_versions:
-  <skill name>: <version>             # from the bundled skills' frontmatter
-corpus_hash: <hash>                   # the domain corpus hash from the bundle
-models:
-  # per-stage model IDs are captured HARNESS-SIDE from API metadata —
-  # never the model's self-report. the driver fills these; a skill-blind
-  # manual run leaves them null. an honest null beats a guessed id.
-  describe: <id | null>
-  test_author: <id | null>
-  test_review: <id | null>
-  build: <id | null>
-built_at: <ISO-8601>
+# build-lock.yaml — provenance for this repo's bundle (intentpkg)
+domain: <cli-tool | service | mcp-server>
+bundle_files:                 # every file in the assembled bundle, sha256-pinned
+  - {file: <bundle-relative path>, sha256: <hash>}
+skills:                       # each bundled skill's frontmatter version
+  - {skill: <skill stem>, version: <version>}
+corpus_sha256: <hash>         # hash over the concatenated domain corpus files
+# dates + model_ids: the driver writes `bundled` and leaves the rest null; the
+# harness stamps frozen/built and the model_ids from API metadata (never a
+# model self-report). an honest null beats a guessed id.
+dates: {bundled: <date>, frozen: null, built: null}
+model_ids: {describe: null, test_author: null, reviewer: null, builder: null}
+driver_version: <the driver's own version string>
 ```
 
-- the refreshed STATUS line (generated surface; facts from the report
-  only).
+- the refreshed STATUS line (optional agent-written surface; facts from
+  the report only).
 
 ## do not
 
@@ -413,6 +419,6 @@ built_at: <ISO-8601>
   forecasts for tests that never ran?
 - is the uncertainties-for-skill-maintainers section written, even on
   green?
-- is `build-lock.yaml` written with hashes and dates, model IDs left to
-  the harness?
+- is `build-lock.yaml` present with the driver's hashes and `dates.bundled`,
+  the `model_ids` and `dates.frozen`/`built` slots left null for the harness?
 - does the STATUS line state only what `BUILD-REPORT.md` evidences?

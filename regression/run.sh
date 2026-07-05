@@ -68,7 +68,9 @@ run_golden() { # <name> <dir> <race?>
   if [ ! -d "$d" ]; then bad "$name" "trials/$dir missing (manifest lists it)"; return; fi
   local testcmd=(go test ./e2e/...)
   [ "$race" = "race" ] && testcmd=(go test -race ./e2e/...)
-  ( cd "$d" && go vet ./e2e/... && { [ -f main.go ] && go build -o /tmp/rg-bin . || true; } \
+  # If a main package exists it MUST build; a no-main golden skips the build (fine).
+  # (An earlier `|| true` here swallowed a real main-package build failure.)
+  ( cd "$d" && go vet ./e2e/... && { [ ! -f main.go ] || go build -o /tmp/rg-bin .; } \
       && "${testcmd[@]}" ) >>"$LOG" 2>&1
   local rc=$?
   rm -f /tmp/rg-bin
@@ -90,14 +92,9 @@ if [ -d "$ROOT/trials/sgx/src" ]; then
   else bad "sgx-atscale" "vet/test failed (see $LOG)"; fi
 else bad "sgx-atscale" "trials/sgx/src missing"; fi
 
-# counter-ab additionally pins its Opus-authored oracle (the two-LLM split proof).
-logc "counter-ab oracle pin"
-if [ -d "$ROOT/trials/counter-ab" ]; then
-  cab=$(sha1sum "$ROOT/trials/counter-ab/e2e/counter_test.go" 2>/dev/null | awk '{print $1}')
-  if [ "$cab" = "cd10e9aa13122e146dae819987fbb2635828e197" ]; then
-    ok "counter-ab-oracle (frozen oracle unchanged)"
-  else bad "counter-ab-oracle" "the Opus-authored oracle hash changed"; fi
-fi
+# counter-ab's Opus-authored oracle (the two-LLM split proof) is frozen by
+# regression/oracles.sha1 (sha256), verified in the oracle-manifest block below —
+# no separate inline sha1 pin needed.
 
 # ── xmodel cells: a different model family's clean-room impl passes the frozen
 # oracle (the portability guard). noteapi-haiku is deliberately excluded — a
@@ -108,14 +105,17 @@ XMODEL=(
   "Haiku/multi      multi-haiku     plain"
   "Sonnet/noteapi   noteapi-sonnet  plain"
   "Haiku/tdo        tdo-haiku       plain"
-  "Haiku/httpd      httpd-haiku     plain"
+  "Haiku/httpd      httpd-haiku     race"
 )
 run_xmodel() { # <label> <dir> <race?>
   local label="$1" dir="$2" race="$3" d="$ROOT/trials/$2"
-  logc "xmodel $label ($dir)"
+  logc "xmodel $label ($dir, $race)"
   if [ ! -d "$d" ]; then bad "xmodel:$label" "trials/$dir missing (manifest lists it)"; return; fi
-  ( cd "$d" && go vet ./e2e/... && go test ./e2e/... ) >>"$LOG" 2>&1
-  if [ $? -eq 0 ]; then ok "xmodel:$label (clean-room impl passes the frozen oracle)"
+  # httpd-haiku is httpd's concurrent clean-room twin — it must clear -race too.
+  local testcmd=(go test ./e2e/...)
+  [ "$race" = "race" ] && testcmd=(go test -race ./e2e/...)
+  ( cd "$d" && go vet ./e2e/... && "${testcmd[@]}" ) >>"$LOG" 2>&1
+  if [ $? -eq 0 ]; then ok "xmodel:$label (clean-room impl passes the frozen oracle${race:+, $race})"
   else bad "xmodel:$label" "clean-room impl fails the frozen oracle"; fi
 }
 for cell in "${XMODEL[@]}"; do run_xmodel $cell; done
@@ -260,6 +260,45 @@ if [ -d "$R" ]; then
   else bad "neg:race-gate" "plain=$plain race=$raced — want plain pass + race fail (gate blind or fixture rotted)"; fi
 else bad "neg:race-gate" "$R missing"; fi
 
+# (b2) race-narrated ledger — the HEADLINE fix, end to end through the driver. A
+# full new-format ledger whose review block NARRATES a clean race gate
+# (race_gate.exit_status: 0 with pasted "ok" output) while its frozen e2e suite
+# contains a REAL data race (passes plain `go test`, fails `go test -race`).
+# `intentpkg build` never trusts the narrated race_gate — a triggered race gate
+# is ALWAYS re-executed LIVE — so the build must REFUSE and NAME the race gate.
+# Run with --skip-check (no freeze manifest_sha256/spec_sha256 needed; the review
+# gate + live gate re-execution still run). racy-harness above proves `-race`
+# itself catches the race; this proves the DRIVER re-runs it and rejects the lie.
+logc "negative: race-narrated (build re-executes -race, refuses a narrated pass)"
+RN="$CASES/race-narrated"
+if [ -d "$RN" ]; then
+  T=$(mktemp -d); cp -r "$RN"/. "$T"/
+  rn_out=$("$IPKG" build "$T" --skip-check 2>&1); rn_rc=$?; echo "$rn_out" >>"$LOG"
+  rm -rf "$T"
+  if [ $rn_rc -ne 0 ] && echo "$rn_out" | grep -q "race gate"; then
+    ok "neg:race-narrated (build re-runs -race and refuses the narrated race_gate pass)"
+  else bad "neg:race-narrated" "rc=$rn_rc — want non-zero + a 'race gate' refusal (see $LOG)"; fi
+
+  # (b3) race-narrated, IDENTICAL race/test commands — the skip-optimization
+  # escape a code reviewer found in this fixture: setting gates.race equal to
+  # gates.test (i.e. dropping `-race` entirely) on a Go ledger used to hit the
+  # "no separate detector for this stack" skip branch and never re-verify the
+  # race gate at all, silently passing a real data race. gates.race must differ
+  # from gates.test on a stack with a real detector (Go here); build must now
+  # REFUSE and name the mismatch, not silently accept it as already-covered.
+  logc "negative: race-narrated, gates.race == gates.test (Go stack skip-escape)"
+  if [ -d "$RN" ]; then
+    T=$(mktemp -d); cp -r "$RN"/. "$T"/
+    sed -i.bak 's/race: "go test -race \.\/e2e\/\.\.\."/race: "go test .\/e2e\/..."/' "$T/tests/intent-map.yaml"
+    rm -f "$T/tests/intent-map.yaml.bak"
+    ridc_out=$("$IPKG" build "$T" --skip-check 2>&1); ridc_rc=$?; echo "$ridc_out" >>"$LOG"
+    rm -rf "$T"
+    if [ $ridc_rc -ne 0 ] && echo "$ridc_out" | grep -q "identical to gates.test"; then
+      ok "neg:race-narrated-identical-cmd (Go race gate == test gate is refused, not silently skipped)"
+    else bad "neg:race-narrated-identical-cmd" "rc=$ridc_rc — want non-zero + an 'identical to gates.test' refusal (see $LOG)"; fi
+  else bad "neg:race-narrated-identical-cmd" "$RN missing"; fi
+else bad "neg:race-narrated" "$RN missing"; fi
+
 # (c) new-format ledger — exercises intentpkg check's single-ledger schema path
 # (the legacy trials don't). The committed fixture must pass; a spec-tampered
 # copy must fail the ratchet gate.
@@ -268,11 +307,12 @@ NF="$CASES/ledger-newformat"
 if [ -d "$NF" ]; then
   ( "$IPKG" check "$NF" ) >>"$LOG" 2>&1; nf_ok=$?
   T=$(mktemp -d); cp -r "$NF"/. "$T"/; echo "# drift" >> "$T/spec.md"
-  ( "$IPKG" check "$T" ) >>"$LOG" 2>&1; nf_tamper=$?
+  nf_out=$("$IPKG" check "$T" 2>&1); nf_tamper=$?; echo "$nf_out" >>"$LOG"
   rm -rf "$T"
-  if [ $nf_ok -eq 0 ] && [ $nf_tamper -ne 0 ]; then
+  # the fail must be the ratchet's change_event message, not an incidental parse error.
+  if [ $nf_ok -eq 0 ] && [ $nf_tamper -ne 0 ] && echo "$nf_out" | grep -q "change_event"; then
     ok "newformat-ledger (check passes; spec-tamper trips the ratchet gate)"
-  else bad "newformat-ledger" "check=$nf_ok tamper=$nf_tamper — want pass + ratchet fail (see $LOG)"; fi
+  else bad "newformat-ledger" "check=$nf_ok tamper=$nf_tamper — want pass + ratchet 'change_event' fail (see $LOG)"; fi
 else bad "newformat-ledger" "$NF missing"; fi
 
 # (c2) evolved ledger — the ratchet's exact-hash ALLOW branch: a spec drifted from
@@ -285,11 +325,12 @@ if [ -d "$EV" ]; then
   ( "$IPKG" check "$EV" ) >>"$LOG" 2>&1; ev_ok=$?
   T=$(mktemp -d); cp -r "$EV"/. "$T"/
   grep -v 'spec_sha256: 319bdff9644a' "$T/tests/intent-map.yaml" > "$T/tests/.x" && mv "$T/tests/.x" "$T/tests/intent-map.yaml"
-  ( "$IPKG" check "$T" ) >>"$LOG" 2>&1; ev_unauth=$?
+  ev_out=$("$IPKG" check "$T" 2>&1); ev_unauth=$?; echo "$ev_out" >>"$LOG"
   rm -rf "$T"
-  if [ $ev_ok -eq 0 ] && [ $ev_unauth -ne 0 ]; then
+  # the fail must be the ratchet refusing unauthorized drift, not an incidental parse error.
+  if [ $ev_ok -eq 0 ] && [ $ev_unauth -ne 0 ] && echo "$ev_out" | grep -q "authorizes the new hash"; then
     ok "evolved-ledger (authorized drift passes; unauthorized drift — bare change_event — fails)"
-  else bad "evolved-ledger" "ok=$ev_ok unauth=$ev_unauth — want pass + unauthorized-fail (see $LOG)"; fi
+  else bad "evolved-ledger" "ok=$ev_ok unauth=$ev_unauth — want pass + unauthorized-drift 'authorizes the new hash' fail (see $LOG)"; fi
 else bad "evolved-ledger" "$EV missing"; fi
 
 # (c3) httpd race-gate evidence — a TRIGGERED race gate must carry executed evidence
@@ -307,11 +348,12 @@ if [ -d "$ROOT/trials/httpd" ]; then
     armed==1 { armed=0; print; next }
     { print }
   ' "$T/tests/intent-map.yaml" > "$T/tests/.x" && mv "$T/tests/.x" "$T/tests/intent-map.yaml"
-  ( "$IPKG" check "$T" ) >>"$LOG" 2>&1; hp_strip=$?
+  hp_out=$("$IPKG" check "$T" 2>&1); hp_strip=$?; echo "$hp_out" >>"$LOG"
   rm -rf "$T"
-  if [ $hp_ok -eq 0 ] && [ $hp_strip -ne 0 ]; then
+  # the fail must be the race-gate completeness message, not an incidental parse error.
+  if [ $hp_ok -eq 0 ] && [ $hp_strip -ne 0 ] && echo "$hp_out" | grep -q "race gate is triggered"; then
     ok "httpd-racegate-evidence (check passes; stripped race-gate evidence fails)"
-  else bad "httpd-racegate-evidence" "ok=$hp_ok strip=$hp_strip — want pass + strip-fail (see $LOG)"; fi
+  else bad "httpd-racegate-evidence" "ok=$hp_ok strip=$hp_strip — want pass + 'race gate is triggered' fail (see $LOG)"; fi
 else bad "httpd-racegate-evidence" "trials/httpd missing"; fi
 
 # (d) tdo driver gates — the first real new-format trial: check + the
@@ -322,11 +364,12 @@ if [ -d "$ROOT/trials/tdo" ]; then
   ( "$IPKG" check "$ROOT/trials/tdo" ) >>"$LOG" 2>&1; tdo_chk=$?
   ( "$IPKG" build "$ROOT/trials/tdo" ) >>"$LOG" 2>&1; tdo_bld=$?
   T=$(mktemp -d); cp -r "$ROOT/trials/tdo"/. "$T"/; echo "// tamper" >> "$T/e2e/tdo_test.go"
-  ( "$IPKG" build "$T" ) >>"$LOG" 2>&1; tdo_tamper=$?
+  tdo_out=$("$IPKG" build "$T" 2>&1); tdo_tamper=$?; echo "$tdo_out" >>"$LOG"
   rm -rf "$T"
-  if [ $tdo_chk -eq 0 ] && [ $tdo_bld -eq 0 ] && [ $tdo_tamper -ne 0 ]; then
+  # the refusal must be the frozen-oracle pin mismatch, not an incidental parse error.
+  if [ $tdo_chk -eq 0 ] && [ $tdo_bld -eq 0 ] && [ $tdo_tamper -ne 0 ] && echo "$tdo_out" | grep -q "pin mismatch"; then
     ok "tdo-driver-gates (check + build pass; oracle-tamper refuses the build)"
-  else bad "tdo-driver-gates" "check=$tdo_chk build=$tdo_bld tamper=$tdo_tamper (see $LOG)"; fi
+  else bad "tdo-driver-gates" "check=$tdo_chk build=$tdo_bld tamper=$tdo_tamper — want oracle 'pin mismatch' refusal (see $LOG)"; fi
 else bad "tdo-driver-gates" "trials/tdo missing"; fi
 
 # (e) extraction trial — the EXTRACTION path (existing code -> spec). check
@@ -344,11 +387,12 @@ if [ -d "$ROOT/trials/kv-extracted" ]; then
     skip==1 { skip=0 }
     { print }
   ' "$T/tests/intent-map.yaml" > "$T/tests/.x" && mv "$T/tests/.x" "$T/tests/intent-map.yaml"
-  ( "$IPKG" check "$T" ) >>"$LOG" 2>&1; kx_tamper=$?
+  kx_out=$("$IPKG" check "$T" 2>&1); kx_tamper=$?; echo "$kx_out" >>"$LOG"
   rm -rf "$T"
-  if [ $kx_chk -eq 0 ] && [ $kx_bld -eq 0 ] && [ $kx_tamper -ne 0 ]; then
+  # the fail must be the emptied-fidelity-evidence message, not an incidental parse error.
+  if [ $kx_chk -eq 0 ] && [ $kx_bld -eq 0 ] && [ $kx_tamper -ne 0 ] && echo "$kx_out" | grep -q "fidelity.evidence is empty"; then
     ok "kv-extracted-fidelity (check+build pass; emptied fidelity evidence fails check)"
-  else bad "kv-extracted-fidelity" "chk=$kx_chk build=$kx_bld tamper=$kx_tamper (see $LOG)"; fi
+  else bad "kv-extracted-fidelity" "chk=$kx_chk build=$kx_bld tamper=$kx_tamper — want 'fidelity.evidence is empty' fail (see $LOG)"; fi
 else bad "kv-extracted-fidelity" "trials/kv-extracted missing"; fi
 
 # (f) mutation drill — the test-quality escalation (catches weak-but-non-vacuous
@@ -356,7 +400,11 @@ else bad "kv-extracted-fidelity" "trials/kv-extracted missing"; fi
 # sampled mutant must be killed (kill score 1.00). A weakened tdo suite is caught.
 logc "mutation drill (tdo reference suite)"
 if [ -d "$ROOT/trials/tdo" ]; then
-  dout=$("$IPKG" drill "$ROOT/trials/tdo" 2>&1); drc=$?
+  # drill on a TEMP COPY, never the committed trial: a SIGKILL mid-drill could
+  # otherwise leave a mutant in the repo (belt-and-suspenders over the fileGuard).
+  T=$(mktemp -d); cp -r "$ROOT/trials/tdo"/. "$T"/
+  dout=$("$IPKG" drill "$T" 2>&1); drc=$?
+  rm -rf "$T"
   echo "$dout" >>"$LOG"
   if [ $drc -eq 0 ] && echo "$dout" | grep -q "kill score 1.00"; then
     ok "mutation-drill (tdo reference suite kills every sampled mutant)"
