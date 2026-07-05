@@ -25,7 +25,13 @@ func isNewFormat(data map[string]any) bool {
 	// `ledger_format` is an explicit, forward-compatible schema-version signal a
 	// post-launch ledger may declare; the rest are the original key-sniff heuristics
 	// (an unversioned pre-launch ledger has none of these and stays legacy).
-	for _, k := range []string{"ledger_format", "spec_sha256", "derivation_notice", "derivation", "suite", "history", "change_events"} {
+	//
+	// `history`, `change_events`, and `derivation` are deliberately NOT sniffed:
+	// they are APPENDED by `intentpkg repair`/`evolve` to any ledger (legacy
+	// included), so sniffing on them would silently flip a legacy ledger to
+	// new-format after a repair and thereafter mis-lint it. Only structural,
+	// authored-at-creation keys decide the format.
+	for _, k := range []string{"ledger_format", "spec_sha256", "derivation_notice", "suite"} {
 		if _, ok := data[k]; ok {
 			return true
 		}
@@ -160,6 +166,32 @@ func discoverTests(tree string, conv testConv) map[string]bool {
 		return nil
 	})
 	return names
+}
+
+// discoverTestFiles returns the set of BASE filenames under tree that contain at
+// least one intent-test declaration (per the stack's convention). It is the
+// file-level analogue of discoverTests: the freeze-pin completeness check uses it
+// to catch a second test file dropped into the tree that maps by naming but was
+// never listed in suite.oracles (and so never hash-pinned).
+func discoverTestFiles(tree string, conv testConv) map[string]bool {
+	files := map[string]bool{}
+	if _, err := os.Stat(tree); err != nil {
+		return files
+	}
+	filepath.WalkDir(tree, func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || !strings.HasSuffix(p, conv.ext) {
+			return nil
+		}
+		b, _ := os.ReadFile(p)
+		for _, line := range strings.Split(conv.strip(string(b)), "\n") {
+			if _, ok := conv.isDecl(strings.TrimSpace(line)); ok {
+				files[filepath.Base(p)] = true
+				break
+			}
+		}
+		return nil
+	})
+	return files
 }
 
 // --- small dynamic-data accessors mirroring Python dict.get semantics ---
@@ -463,6 +495,30 @@ func cmdCheck(repoArg string) {
 			}
 		}
 
+		// freeze-pin completeness: every test file under the tree that declares an
+		// intent test must be pinned in suite.oracles. The oracle loop above only
+		// verifies files it LISTS; a second *_test file dropped into the tree would
+		// map to intents by naming yet never be hash-checked (a silent drift hole).
+		pinnedFiles := map[string]bool{}
+		for _, oAny := range oracles {
+			if o, ok := oAny.(map[string]any); ok {
+				if of := toStr(o["file"]); of != "" {
+					pinnedFiles[filepath.Base(of)] = true
+				}
+			}
+		}
+		var treeTestFiles []string
+		for f := range discoverTestFiles(tree, conv) {
+			treeTestFiles = append(treeTestFiles, f)
+		}
+		sort.Strings(treeTestFiles) // deterministic fail order
+		for _, f := range treeTestFiles {
+			if !pinnedFiles[f] {
+				addF(fmt.Sprintf("test file %s under %s/ is not pinned in suite.oracles "+
+					"(freeze incomplete)", f, treeRel))
+			}
+		}
+
 		addN(fmt.Sprintf("intents: %d; test funcs: %d; oracle pins: %d",
 			len(intentIDs), len(funcs), len(oracles)))
 
@@ -511,8 +567,19 @@ func cmdCheck(repoArg string) {
 			}
 		}
 
-		// extraction provenance fidelity gate
-		if toStr(data["provenance"]) == "extracted" {
+		// extraction provenance fidelity gate. Arm it when the ledger declares
+		// `provenance: extracted` OR when the fidelity block itself carries a
+		// `candidate_total` (a measured round-trip): describe.md never emits a
+		// `provenance:` field, so a real extraction's fidelity numbers would go
+		// unvalidated if provenance were the only trigger. A note-only fidelity
+		// block (no candidate_total, no provenance — the forward-build case) stays
+		// unarmed and skipped, exactly as before.
+		fidBlk, fidIsMap := data["fidelity"].(map[string]any)
+		hasCandidateTotal := false
+		if fidIsMap {
+			_, hasCandidateTotal = fidBlk["candidate_total"]
+		}
+		if toStr(data["provenance"]) == "extracted" || hasCandidateTotal {
 			fid, isMap := data["fidelity"].(map[string]any)
 			if !isMap {
 				addF("provenance: extracted but `fidelity` is not a block")

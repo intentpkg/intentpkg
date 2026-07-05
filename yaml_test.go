@@ -27,6 +27,32 @@ func mustParseMap(t *testing.T, s string) map[string]any {
 	return m
 }
 
+// FuzzParseYAML asserts the YAML-subset parser NEVER panics on arbitrary input —
+// an error return is the correct fail-closed outcome, a panic is not. The seed
+// corpus runs as part of `go test`; run `go test -run=x -fuzz=FuzzParseYAML` to
+// explore. It does not assert a particular parse — only the no-panic contract.
+func FuzzParseYAML(f *testing.F) {
+	for _, s := range []string{
+		"",
+		"a: b",
+		"intents:\n- id: x\n  description: d",
+		"output: |\n  line one\n  line two\nnext: x",
+		"k: [a, b]",
+		"m: {x: 1, y: 2}",
+		"a:\n\tb: 1",            // tab in indentation -> error (must not panic)
+		"- 1\n- 2\n- {a: b}",    // top-level sequence
+		"\"a:b\": 1",            // quoted key with colon
+		"evidence: |\n  # kept", // block scalar with a hash line
+		":",                     // degenerate
+		"   ",                   // whitespace only
+	} {
+		f.Add(s)
+	}
+	f.Fuzz(func(t *testing.T, input string) {
+		_, _ = parseYAML(input) // must not panic; err is an acceptable outcome
+	})
+}
+
 func TestPartitionKey(t *testing.T) {
 	if k, r, ok := partitionKey("a: b"); !ok || k != "a" || r != " b" {
 		t.Fatalf("plain: %q %q %v", k, r, ok)

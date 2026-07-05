@@ -2,6 +2,7 @@
 # change_event AUTHORIZES the new content by recording the drifted spec's hash,
 # so `intentpkg check` PASSES (the ratchet's exact-hash allow branch).
 # Complements ledger-newformat, which proves drift WITHOUT a change_event FAILS.
+ledger_format: 1
 spec: spec.md
 spec_sha256: 32eb0838d87ed6fb1ba6377c26374dd5d76d7cd0ee6230f9962e9a725eefc46b
 domain: cli-tool

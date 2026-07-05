@@ -55,16 +55,18 @@
 
 <p>The driver is a single stdlib-only Go binary. It makes <strong>no model calls</strong> and no
 network calls of its own: it assembles role-scoped bundles, validates the artifact chain, and
-enforces the gates. Five verbs <em>execute</em> commands taken from the target repo's ledger —
-that trust boundary is marked on every verb below and summarized in
+enforces the gates. Six verbs <em>execute</em> commands taken from the target repo's ledger —
+<code>build</code>, <code>fidelity</code>, <code>drill</code>, and <code>repair</code> directly,
+<code>evolve</code> via its embedded <code>build</code> step, and <code>verify</code> via the
+regression suite it runs — that trust boundary is marked on every verb below and summarized in
 <a href="security.html">Security &amp; trust boundary</a>.</p>
 
 <section id="conventions">
   <h2>Conventions</h2>
   <ul>
-    <li><strong>Errors.</strong> Every failure prints <code>intentpkg: error: &lt;message&gt;</code> on stderr and exits <code>1</code>. <code>verify</code> is the exception: a regression-suite failure propagates the suite's own exit code.</li>
+    <li><strong>Errors.</strong> Most failures print <code>intentpkg: error: &lt;message&gt;</code> on stderr and exit <code>1</code>. The two gate verbs report in their own idiom: <code>check</code> prints <code>check FAILED (N problem(s)):</code> with one <code>✗</code> line per problem, and <code>build</code> prints <code>build REFUSED —</code> with the unmet items — both still exit <code>1</code>. <code>verify</code> is the other exception: a regression-suite failure propagates the suite's own exit code.</li>
     <li><strong>Signals.</strong> <code>drill</code> and <code>repair</code> mutate files in place during their run; an interrupt (SIGINT/SIGTERM) restores the pre-run bytes and exits <code>130</code>. No other verb holds mutable state.</li>
-    <li><strong>Flags.</strong> Where a verb takes flags, both <code>--flag value</code> and <code>--flag=value</code> work (<code>build</code>'s two flags are bare booleans). Flags are hand-parsed; order is free.</li>
+    <li><strong>Flags.</strong> Where a verb takes flags, both <code>--flag value</code> and <code>--flag=value</code> work (<code>build</code>'s <code>--no-review</code>/<code>--skip-check</code> are bare booleans; its <code>--gate-timeout</code> takes an integer). Flags are hand-parsed; order is free.</li>
     <li><strong>Environment.</strong> The only variable the driver reads is <code>INTENTPKG_CORPUS</code> (see <a href="#corpus-resolution">corpus resolution</a>).</li>
   </ul>
   <div class="callout callout--warn">
@@ -81,7 +83,7 @@ that trust boundary is marked on every verb below and summarized in
   <table>
     <thead><tr><th>verb</th><th>role</th><th>executes ledger commands</th><th>writes</th></tr></thead>
     <tbody>
-      <tr><td><a href="#bundle"><code>bundle</code></a></td><td>assemble a role-scoped, deterministic corpus bundle</td><td>no</td><td><code>--out</code> dir (replaced); optional <code>build-lock.yaml</code></td></tr>
+      <tr><td><a href="#bundle"><code>bundle</code></a></td><td>assemble a role-scoped, deterministic corpus bundle</td><td>no</td><td><code>--out</code> dir (refuses to clobber a non-empty non-bundle dir or an existing file without <code>--force</code>); optional <code>build-lock.yaml</code></td></tr>
       <tr><td><a href="#check"><code>check</code></a></td><td>artifact-chain linter (structure, ratchets, pins, completeness)</td><td>no</td><td>nothing</td></tr>
       <tr><td><a href="#manifest"><code>manifest</code></a></td><td>render the freeze manifest + its sha256</td><td>no</td><td>nothing</td></tr>
       <tr><td><a href="#build"><code>build</code></a></td><td>the build gate: re-executed review + compile + behavioral (+ race) + pins</td><td><strong>yes</strong></td><td>ledger <code>history</code> (consent entries)</td></tr>
@@ -98,7 +100,7 @@ that trust boundary is marked on every verb below and summarized in
 
 <section id="bundle">
   <h2>bundle</h2>
-  <pre><code>intentpkg bundle [&lt;spec.md&gt;] --role author|test|build|review --out DIR [--target REPO]</code></pre>
+  <pre><code>intentpkg bundle [&lt;spec.md&gt;] --role author|test|build|review --out DIR [--target REPO] [--force]</code></pre>
   <p>Assembles a role-scoped, deterministic corpus bundle: <code>MANIFEST.md</code>, the invariants
   preamble, the role's stage skill, the domain files, and all four stack adapters — with
   role-specific redaction. The <code>author</code> role ships all domain files and needs no spec
@@ -108,9 +110,9 @@ that trust boundary is marked on every verb below and summarized in
   <code>review</code> receives only the review-context section of the test skill. Output is
   byte-deterministic — the regression suite asserts two runs are identical.</p>
   <ul>
-    <li><strong>Flags.</strong> <code>--role</code> (default <code>build</code>); <code>--out</code> (required); <code>--target REPO</code> additionally writes <code>REPO/build-lock.yaml</code> (per-file sha256 pins, skill versions, corpus hash, a <code>bundled:</code> date stamp).</li>
+    <li><strong>Flags.</strong> <code>--role</code> (default <code>build</code>); <code>--out</code> (required); <code>--target REPO</code> additionally writes <code>REPO/build-lock.yaml</code> (per-file sha256 pins, skill versions, corpus hash, <code>driver_version</code>, a <code>bundled:</code> date stamp); <code>--force</code> replaces a non-empty, non-bundle <code>--out</code> (or an existing file) instead of refusing.</li>
     <li><strong>Reads.</strong> The corpus (<a href="#corpus-resolution">embedded or on-disk</a>) and the spec file. The spec's frontmatter <code>domain:</code> must be <code>cli-tool</code>, <code>service</code>, or <code>mcp-server</code>.</li>
-    <li><strong>Writes.</strong> The <code>--out</code> directory — <strong>replaced wholesale if it already exists</strong>; point it at a scratch path, never at a directory with anything you keep.</li>
+    <li><strong>Writes.</strong> The <code>--out</code> directory. The driver <strong>refuses to overwrite</strong> a non-empty directory that is not a prior bundle, and refuses to overwrite an existing regular file, unless <code>--force</code> is passed — a data-loss guard for <code>--out</code> pointed at a stranger's directory. An empty directory, or a previous bundle (one containing <code>MANIFEST.md</code>), is replaced in place. Point it at a scratch path.</li>
     <li><strong>Exit.</strong> <code>0</code> on success; <code>1</code> on an invalid role, missing <code>--out</code>, missing spec (non-author roles), an unrecognized spec domain, or a missing corpus file.</li>
   </ul>
   <pre><code>$ intentpkg bundle trials/tdo/spec.md --role build --out /tmp/kv
@@ -155,16 +157,20 @@ check OK</code></pre>
 
 <section id="build">
   <h2>build</h2>
-  <pre><code>intentpkg build &lt;repo&gt; [--no-review] [--skip-check]</code></pre>
+  <pre><code>intentpkg build &lt;repo&gt; [--no-review] [--skip-check] [--gate-timeout N]</code></pre>
   <p>The build gate. Runs <code>check</code> first (unless <code>--skip-check</code>), then validates
   the ledger's review block — verdict <code>ready</code>, a recorded compile-gate command with exit
   status <code>0</code>, every intent reviewed, a clean contamination scan — and then
   <strong>re-executes</strong> the gates live: the review's pasted compile command, the ledger's
-  behavioral suite (<code>gates.test</code>), and, when concurrency operators are present,
-  the race gate (<code>gates.race</code>). A narrated gate over a non-compiling or failing suite is
-  refused mechanically, not on the agent's word. Finally every oracle pin is verified.</p>
+  behavioral suite (<code>gates.test</code>), and, whenever a concurrency operator is present, the
+  race gate (<code>gates.race</code>) — grading each on its <em>live</em> exit status. The race
+  gate in particular is always re-run live and never trusts the ledger's recorded
+  <code>race_gate.exit_status</code> (the one skip: when <code>gates.race</code> is byte-identical
+  to <code>gates.test</code>, which already ran green this build). A narrated gate over a
+  non-compiling, failing, or racy suite is refused mechanically, not on the agent's word. Finally
+  every oracle pin is verified.</p>
   <ul>
-    <li><strong>Flags.</strong> <code>--no-review</code> proceeds past unmet review items but records the exception; <code>--skip-check</code> skips the linter. Both append an auditable <code>kind: consent</code> entry to the ledger's <code>history</code> — consent is recorded, never silent.</li>
+    <li><strong>Flags.</strong> <code>--no-review</code> proceeds past unmet review items but records the exception; <code>--skip-check</code> skips the linter (both append an auditable <code>kind: consent</code> entry to the ledger's <code>history</code> — consent is recorded, never silent); <code>--gate-timeout N</code> overrides the per-gate execution timeouts with a single N-second value (see <a href="#gate-execution">gate execution</a>).</li>
     <li><strong>Executes.</strong> <span class="callout-label">trust boundary</span> — ledger commands run verbatim via <code>sh -c</code> in the repo's module root. See <a href="#gate-execution">gate execution</a>.</li>
     <li><strong>Exit.</strong> <code>0</code> with <code>build gate PASSED</code>; <code>1</code> with <code>build REFUSED — the review gate is not satisfied:</code> and the unmet items.</li>
   </ul>
@@ -281,6 +287,9 @@ intentpkg version | --version | -v</code></pre>
       <tr><td>fidelity — round-trip</td><td><code>gates.test</code></td><td>none</td></tr>
     </tbody>
   </table>
+  <p><code>build --gate-timeout N</code> replaces both of <code>build</code>'s timeouts (the 300&nbsp;s
+  compile and the 600&nbsp;s behavioral/race) with a single N-second value — for slow toolchains or a
+  tight CI budget.</p>
   <div class="callout callout--danger">
     <span class="callout-label">Trust boundary</span>
     These commands come verbatim from the target repo's ledger — the same posture as running

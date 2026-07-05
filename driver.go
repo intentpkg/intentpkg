@@ -20,6 +20,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime/debug"
+	"strconv"
 	"strings"
 )
 
@@ -27,7 +28,7 @@ import (
 // -ldflags override nor a real module build tag is available (e.g. a plain
 // `go build` of a working tree). Bump it on release so a tagged checkout never
 // reports a stale number.
-const versionFallback = "0.4.0"
+const versionFallback = "0.5.0"
 
 // version, when set non-empty via `-ldflags "-X main.version=vX.Y.Z"`, is an
 // explicit release stamp that takes precedence over everything else. It is left
@@ -86,7 +87,7 @@ stage helpers (print the next agent step; the agent does the authoring):
 
 gates that EXECUTE the target repo's ledger commands via the shell (trust boundary —
 run only on repos you trust or inside a sandbox; see SECURITY.md):
-  build  <repo> [--no-review] [--skip-check]   compile + behavioral + race + freeze gate
+  build  <repo> [--no-review] [--skip-check] [--gate-timeout N]   compile + behavioral + race + freeze gate
   fidelity <repo>        the extraction round-trip measurement
   evolve <repo>          sequence the steady-state loop into one change set
   drill  <repo>          mutation kill-score for test strength
@@ -423,12 +424,25 @@ func main() {
 		cmdFidelity(requireRepo(rest, "fidelity"))
 	case "build":
 		repo, noReview, skipCheck := "", false, false
-		for _, a := range rest {
+		gateTimeout := 0
+		parseTimeout := func(s string) {
+			n, err := strconv.Atoi(strings.TrimSpace(s))
+			if err != nil || n < 0 {
+				die("build: --gate-timeout must be a non-negative integer (seconds)")
+			}
+			gateTimeout = n
+		}
+		for i := 0; i < len(rest); i++ {
+			a := rest[i]
 			switch {
 			case a == "--no-review":
 				noReview = true
 			case a == "--skip-check":
 				skipCheck = true
+			case a == "--gate-timeout":
+				parseTimeout(nextVal(&i, "--gate-timeout"))
+			case strings.HasPrefix(a, "--gate-timeout="):
+				parseTimeout(a[len("--gate-timeout="):])
 			case !strings.HasPrefix(a, "-"):
 				if repo == "" {
 					repo = a
@@ -438,7 +452,7 @@ func main() {
 		if repo == "" {
 			die("build: a repo argument is required")
 		}
-		cmdBuild(repo, noReview, skipCheck)
+		cmdBuild(repo, noReview, skipCheck, gateTimeout)
 	case "describe", "test":
 		cmdStage(requireRepo(rest, verb), verb)
 	case "evolve":

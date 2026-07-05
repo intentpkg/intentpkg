@@ -1,6 +1,6 @@
 ---
 name: describe
-version: 1.0.1   # 1.0.1: ledger schema reconciled with test.md + driver (spec_sha256, history/kind)
+version: 1.0.2   # 1.0.2: doc-honesty — ledger_format:1 + provenance in the seed, category `protocol` (matches test.md/corpus), dropped phantom `--strict`/driver-renders-STATUS claims; 1.0.1: ledger schema reconciled with test.md + driver (spec_sha256, history/kind)
 description: Stage 1 of the intentpkg pipeline — survey an existing repo, classify its domain, author spec.md, walk the security floor, enumerate the intents that seed the ledger, run the extraction-fidelity round-trip against the original code, and batch every developer question into one round. Absorbs the former extract-spec, evaluate, and derive skills into a single DESCRIBE stage.
 ---
 
@@ -53,8 +53,9 @@ uncalibrated. make every lossy part visible rather than hiding it.
 proceed-or-stop only — there is **no needs_work tier**. exactly one hard stop
 exists in this stage: a missing **required** security-floor item refuses
 publication, fail-closed. everything else proceeds with flagged items
-recorded in STATUS; `--strict` restores a pause at each flag. a verdict
-either proceeds (with recorded flags) or stops with a reason.
+recorded in STATUS — the driver never pauses at a flag; pacing is the agent
+runtime's. a verdict either proceeds (with recorded flags) or stops with a
+reason.
 
 every human decision this stage routes lands as a consent receipt —
 `{decision, options_presented, chosen, rationale, decided_by, date}` — in
@@ -144,7 +145,7 @@ existing receipts before adding any question to the round.
      measurement-only tests; see `_stacks/go.md`) — so the id is the
      load-bearing link between ledger and suite.
    - each intent carries: `category` (structural / functional / performance /
-     security / security-hardening / domain-specific), `tier`,
+     security / security-hardening / protocol), `tier`,
      `source_fields` tracing it to present fields, operator annotations, and
      a **plain-language description** ("get on a missing key exits 5") — the
      line the developer will approve on the test manifest. operator names
@@ -186,7 +187,7 @@ existing receipts before adding any question to the round.
      score (candidates passing against the original, with recorded gaps
      excluded as known deltas) is recorded in the ledger with its evidence;
      the numeric threshold is uncalibrated, so a weak score is a recorded
-     flag — proceed-with-flag by default, a pause under `--strict`.
+     flag — proceed-with-flag; nothing pauses the run.
 
 7. **the batched question round.** exactly one round, 0–5 questions, each
    multiple-choice with a recommended default. ask only what clears the
@@ -209,10 +210,14 @@ existing receipts before adding any question to the round.
    the freeze receipt later):
 
    the keys below are the single ledger schema TEST and the driver also use —
-   `spec_sha256`, `derivation_notice`, and one append-only `history:` list keyed
-   by `kind:` (the ratchet reads exactly these; do not invent variants):
+   `ledger_format`, `spec_sha256`, `provenance`, `derivation_notice`, and one
+   append-only `history:` list keyed by `kind:` (the ratchet reads exactly
+   these; do not invent variants):
 
    ```yaml
+   ledger_format: 1             # explicit schema version — makes the driver read
+                                # this as a new-format ledger instead of key-sniffing
+                                # it (never let it fall through to the legacy path)
    spec: spec.md
    spec_sha256: <content hash of spec.md at seeding>   # the ratchet anchor
    domain: <cli-tool | service | mcp-server>
@@ -224,13 +229,29 @@ existing receipts before adding any question to the round.
      test: "go test ./e2e/..."
    derivation_notice: llm-judged   # the C1 admission — one key, not a paragraph
 
+   # provenance + fidelity — pick the ONE path that matches how this spec was
+   # produced. `intentpkg check` arms the fidelity gate when `provenance:
+   # extracted` OR the fidelity block carries a `candidate_total`, and skips a
+   # note-only block. mismatch the path and the gate either misfires or is skipped.
+   #
+   # EXTRACTION path (this stage's default — spec derived from existing code, the
+   # step-6 round-trip really ran): emit `provenance: extracted` and a full
+   # fidelity block. `check` requires all four and cross-checks the arithmetic:
+   provenance: extracted
    fidelity:
+     candidate_total: <n>       # positive int; passed + confirmed_gaps must equal it
      passed: <n>
      confirmed_gaps: <n>
-     candidate_total: <n>
      run_at: <date>
      evidence: |
        $ <verbatim gate + test commands and output tail>
+   #
+   # FORWARD-BUILD path (spec authored, no code to round-trip): set
+   # `provenance: authored` (or omit `provenance:` entirely) and keep a note-only
+   # fidelity block — DO NOT emit `candidate_total`, or the gate arms and fails:
+   #   provenance: authored
+   #   fidelity:
+   #     note: "spec-authored; no extraction round-trip"
 
    intents:
      - id: <spec-name>-<category>-<seq>
@@ -260,8 +281,8 @@ existing receipts before adding any question to the round.
 
 9. **stamp and publish.** write the `evaluated:` stamp into the spec
    frontmatter and emit the one-line DESCRIBE verdict for STATUS (STATUS.md
-   is a generated surface — the driver renders it; on the manual path,
-   write the line yourself, never hand-maintain the rest):
+   is an OPTIONAL agent-written surface — the driver renders nothing; if you
+   keep one, you write and maintain the line yourself):
 
    ```yaml
    evaluated:
@@ -378,7 +399,10 @@ no frozen tests, no implementation code, no committed `evaluation.yaml` /
   any weak-score flag recorded?
 - one question round only, capped, defaults recommended, every answer a
   receipt in its owning artifact, nothing re-asked?
-- ledger header carries `spec_sha256` and `derivation_notice: llm-judged`?
+- ledger header carries `ledger_format: 1`, `spec_sha256`,
+  `derivation_notice: llm-judged`, and a `provenance:` that matches the path
+  taken (`extracted` with a full fidelity block, or `authored`/omitted with a
+  note-only one — never `candidate_total` on the forward-build path)?
 - on re-description: a real new/changed/unchanged/orphan diff, every orphan
   keep-and-flag, `spec_sha256` updated with a matching `{kind: change_event}` in `history`?
 - could a builder with only `spec.md` and the ledger — never your code —

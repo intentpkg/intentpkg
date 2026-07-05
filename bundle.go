@@ -151,6 +151,11 @@ func writeBundle(specPath, out, role, target string, force bool) error {
 			if err := guardBundleOverwrite(out, force); err != nil {
 				return err
 			}
+		} else if !force {
+			// `out` is an existing regular file, not a bundle dir: refuse to blow it
+			// away without an explicit --force (same data-loss posture as the
+			// non-bundle-directory guard above).
+			return fmt.Errorf("refusing to overwrite existing file %s (pass --force)", out)
 		}
 		if err := os.RemoveAll(out); err != nil {
 			return err
@@ -348,6 +353,7 @@ func writeBuildLock(repo, bundleDir, domain string) error {
 	lines = append(lines, "corpus_sha256: "+sha256Text(concat.String()))
 	lines = append(lines, fmt.Sprintf("dates: {bundled: %s, frozen: null, built: null}", time.Now().UTC().Format("2006-01-02")))
 	lines = append(lines, "model_ids: {describe: null, test_author: null, reviewer: null, builder: null}")
+	lines = append(lines, "driver_version: "+driverVersion())
 
 	outPath := filepath.Join(repo, "build-lock.yaml")
 	if err := os.WriteFile(outPath, []byte(strings.Join(lines, "\n")+"\n"), 0o644); err != nil {

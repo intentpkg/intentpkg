@@ -21,7 +21,10 @@ var assertPatterns = map[string]*regexp.Regexp{
 	// Python: a bare `assert `, pytest.raises, and unittest self.assert*/self.fail.
 	"python": regexp.MustCompile(`\bassert |pytest\.raises|self\.assert|self\.fail`),
 	// Ruby: minitest assert_*/refute_*, RSpec expect, Minitest::Spec must_*.
-	"ruby": regexp.MustCompile(`assert_|refute_|\bexpect\b|\bmust_\b`),
+	// `must_` has NO trailing \b: '_' is a word char, so \bmust_\b could never
+	// match `result.must_equal` (there is no word boundary after '_'); the bare
+	// \bmust_ matches the whole must_equal / must_be_nil expectation family.
+	"ruby": regexp.MustCompile(`assert_|refute_|\bexpect\b|\bmust_`),
 }
 
 // assertReFor returns the assertion pattern for a stack. Empty/unknown -> Go, so

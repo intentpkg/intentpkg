@@ -1,6 +1,6 @@
 ---
 name: test
-version: 2.0.1   # 2.0.1: doc-honesty — the canary is spawned by the agent runtime, not the driver (the driver makes no model calls); 2.0.0: stage-2 collapse — absorbs test-gen 1.1.1 + test-review 1.2.1 into one dual-context skill
+version: 2.0.2   # 2.0.2: doc-honesty — real oracle enforcement (suite.oracles re-hashed at check/build, not a repo oracles.sha1 nor `intentpkg verify`), reviewer allowed-set exempts the bundle entry points, defect_fix shape matches the driver, interpretation_dependent requires assumptions[], dropped phantom `--strict`/driver-renders-STATUS claims; 2.0.1: doc-honesty — the canary is spawned by the agent runtime, not the driver (the driver makes no model calls); 2.0.0: stage-2 collapse — absorbs test-gen 1.1.1 + test-review 1.2.1 into one dual-context skill
 description: The TEST stage skill — from the describe stage's intent enumeration to a frozen, reviewed test contract. One file, two LLM contexts. The author context builds the suite in whatever shape fits the stack, runs the stub-baseline check, asks the one batched question round, writes the single ledger (tests/intent-map.yaml), and generates the one-page manifest whose human approval IS the freeze. The review context is a structurally separate fresh context (different model family by default) that gates the suite on executed compile/race evidence and exception-only per-intent checks, verdict ready or not_ready. THE EXTRACTION CONTRACT — the driver mechanically extracts ONLY the "## review context" section (plus the shared files it names) into the redacted reviewer bundle; nothing the reviewer must not see may live inside that section, and nothing the reviewer needs may live outside it.
 ---
 
@@ -89,6 +89,12 @@ judgment is explicitly granted. the constraints are structural:
   per the stack adapter, marked interpretation-dependent. the prefix is
   what exempts them from the stub baseline below — never apply it to an
   asserting test.
+- **`interpretation_dependent: true` couples to `assumptions[]`.** any intent
+  you mark interpretation-dependent (prose-only or measurement-only) MUST
+  record at least one `assumptions[]` entry — the default reading you chose or
+  the question you answered. this is not optional prose: `intentpkg check`
+  rejects an interpretation-dependent intent whose `assumptions[]` is empty or
+  absent, so log the assumption the moment you set the flag.
 
 before handing off, run the compile gate yourself (the adapter's command —
 for Go, `go vet ./...` from the module root) and fix what it finds. the
@@ -163,18 +169,20 @@ approval in the pipeline. you never approve it yourself.
 
 ### the freeze
 
-on approval, record one mechanical fact, three ways:
+on approval, record one mechanical fact and rely on one enforcement:
 
 - **per-file sha pins** for every file in the canonical tree (tests and
   shared helpers) written into the ledger's `suite.oracles` list, alongside
   the freeze receipt (`{decision, options_presented, chosen, rationale,
   decided_by, date}`) and the manifest hash;
-- the same pins mirrored line-for-line into the repo's `oracles.sha1`
-  manifest, which `intentpkg verify` hash-checks on demand;
-- **downstream hash verification** as the enforcement: those pins are re-checked
-  at every later stage (`check`, `build`) and by `intentpkg verify`, so a quiet
-  edit fails the gate. (Filesystem/VCS read-only is optional defense-in-depth —
-  the driver does not flip permissions, and it is not load-bearing.)
+- **downstream hash re-verification** as the enforcement: the driver
+  re-hashes every `suite.oracles` file against its recorded pin at both
+  `intentpkg check` and `intentpkg build`, so a quiet edit to a frozen test
+  fails the gate before any build is trusted. (`intentpkg verify` is NOT part
+  of this — it takes no repo argument and only self-tests the driver's own
+  regression fixtures; do not rely on it to police your frozen suite.
+  Filesystem/VCS read-only is optional defense-in-depth — the driver does not
+  flip permissions, and it is not load-bearing.)
 
 the freeze pins must equal the hashes the review block recorded — the
 driver verifies this at freeze time; a mismatch means the review is stale
@@ -215,7 +223,9 @@ intents:
     operators_used:             # provenance for the reviewer's scaffold check
       - exits_with: 5
     interpretation_dependent: false   # true when prose alone constrained the assertion
-    assumptions: []             # documented defaults taken below the question bar
+    assumptions: []             # documented defaults taken below the question bar;
+                                # MUST hold >=1 entry when interpretation_dependent is true
+                                # (empty + interpretation_dependent fails `intentpkg check`)
     orphan:                     # present only when the intent no longer derives
       since: <ISO date>
       resolution: kept | retired      # kept is the default; retired needs the receipt
@@ -236,7 +246,7 @@ suite:
     manifest_sha256: <hash of the approved manifest>
     receipt: {decision: "freeze the suite", options_presented: [...],
               chosen: ..., rationale: ..., decided_by: <human>, date: ...}
-  oracles:                      # per-file pins; mirrored line-for-line into oracles.sha1
+  oracles:                      # per-file pins; re-hashed against the tree at check + build
     - {file: <tree path>, sha256: <hex>}
   review: {}                    # the embedded review block — written ONLY by the
                                 # fresh-context reviewer; schema in `## review context`
@@ -246,18 +256,22 @@ history:                        # append-only; never edited, never compacted
     date: <ISO>
     intent_id: <id>
     change: added | modified | orphaned | retired
-    spec_sha256: <spec hash after the edit this event answers>
+    spec_sha256: <spec hash the ratchet authorizes — `check` requires this exact
+                 hash when the spec content changed, not merely any change_event>
+    manifest_sha256: <freeze-manifest hash — carry this ONLY when the intent
+                     manifest changed; the ratchet authorizes the exact recorded
+                     hash, so run `intentpkg manifest` and paste its value>
     detail: "<one line>"
     swept: [<kept-orphan ids this event transitively migrates>]
-  - kind: defect_fix            # the freeze's one valve — toolchain evidence only
-    date: <ISO>
-    files: [<frozen files repaired>]
-    evidence: |
-      <verbatim compiler/vet/race output that triggered the valve>
-    approved: {decision: ..., options_presented: [...], chosen: ...,
-               rationale: ..., decided_by: <human>, date: ...}
-    new_pins:
-      - {file: ..., sha256: ...}
+  - kind: defect_fix            # the freeze's one valve — `intentpkg repair` writes
+                                # this exact shape; toolchain evidence only
+    file: <basename of the single frozen file repaired>
+    new_sha256: <the repaired file's new pin — repair also re-pins suite.oracles>
+    trigger: "compile/vet failure (verbatim toolchain evidence)"
+    evidence: "`<compile gate command>` exited N before, 0 after"
+    control: "assertion-preservation diff: only harness/scaffolding changed"
+    decided_by: operator
+    date: <ISO | null>
   - kind: consent               # any human decision without a structural home above
     receipt: {decision: ..., options_presented: [...], chosen: ...,
               rationale: ..., decided_by: ..., date: ...}
@@ -323,8 +337,10 @@ when the spec changes, the describe/evolve stage diffs intents by stable id
   command the ledger's `gates.compile` records?
 - is the stub-baseline evidence in the ledger, with an empty `vacuous`
   list, and is every never-failing test `advisory_`-prefixed?
-- is every prose-only intent marked `interpretation_dependent: true`, and
-  every below-the-bar default logged under `assumptions`?
+- is every prose-only intent marked `interpretation_dependent: true` AND
+  carrying at least one `assumptions[]` entry (an empty `assumptions[]` on an
+  interpretation-dependent intent fails `intentpkg check`), and every
+  below-the-bar default logged under `assumptions`?
 - did the canary run pre-freeze on spec prose alone, and did its
   divergences feed the (single, capped) question round?
 - is every answer a one-line spec clause with a consent receipt — and did
@@ -341,12 +357,18 @@ were spawned with a redacted bundle; by default you are a different model
 family from the suite's author, and you know nothing about how the suite
 was authored. that ignorance is load-bearing — do not repair it.
 
-**your complete allowed set:** this section, `spec.md`,
+**your complete allowed set:** the two bundle entry points every bundle
+ships — `MANIFEST.md` and `skills/INVARIANTS.md` (the MANIFEST directs you to
+read INVARIANTS.md first; these are the bundle's entry points, not author
+reasoning, and reading them is expected, never contamination) — plus this
+section (`## review context` of `skills/test.md`), `spec.md`,
 `tests/intent-map.yaml` (the ledger), the test tree the ledger's
 `suite.tree` names, `domains/operators.md`, and `domains/common.md`.
-nothing else — no plans, no worksheets, no reports, no skill files, no
-authoring artifacts of any kind. if something else is present or needed,
-stop and say so; do not read it.
+nothing else — no plans, no worksheets, no reports, no OTHER skill files
+(not `describe.md`, not `build.md`, not this file's `## author context`, not
+`skill-review.md`), no unshipped domain file, no authoring artifacts of any
+kind. if something else is present or needed, stop and say so; do not read
+it.
 
 you write exactly one thing: the `suite.review` block inside the ledger.
 you modify nothing else — not a test, not a fixture, not a helper.
@@ -439,10 +461,10 @@ there is no middle verdict. deterministic bucketing:
   intent, regardless of overall pass rate; or required-check failures on
   more than one test in ten.
 - **ready** otherwise. remaining required-check failures (at most the one-
-  in-ten worst case) stay recorded in `failures` as flagged items — the
-  driver surfaces them in STATUS as proceed-with-flags, and `--strict`
-  turns them back into a pause. advisory flags never block and are always
-  recorded.
+  in-ten worst case) stay recorded in `failures` as flagged items — they ride
+  the ledger's review block as proceed-with-flags (an agent may surface them
+  in a STATUS line); the driver never pauses on them. advisory flags never
+  block and are always recorded.
 
 on `not_ready`, every failure carries a concrete suggestion — the author
 context's re-run gets a punch list, never a vague "tests are bad".
@@ -487,8 +509,12 @@ review:
 
 after the checks and before the verdict stands, list every file you
 actually consumed and compare it against the allowed set at the top of this
-section. anything outside it — a plan, a worksheet, a report, a skill file,
-an authoring note — means the review is contaminated: record
+section. `MANIFEST.md` and `skills/INVARIANTS.md` are inside that set — the
+bundle ships them and the MANIFEST tells you to read INVARIANTS.md first, so
+they NEVER trigger contamination. anything genuinely outside the set —
+a plan, a worksheet, a report, an author-context skill section, another
+skill file (`describe.md`, `build.md`, `skill-review.md`), an unshipped
+domain file, an authoring note — means the review is contaminated: record
 `contamination_scan.result: contaminated` with the offending paths, and the
 verdict is void regardless of its value; the driver discards the block and
 respawns a clean context. a contaminated `ready` is worth less than no

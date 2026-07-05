@@ -4,6 +4,80 @@ All notable changes to intentpkg are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project aims to
 follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.0] — 2026-07-03
+
+A hardening release: the gates that are the point of the tool are tightened so a
+narrated-but-false ledger can no longer slip past `build`, and the driver's own
+docs are corrected to match the binary. The pipeline's shape is unchanged; the
+change is that several gates now *bite* where they previously trusted a value the
+ledger recorded.
+
+### Changed
+- **The race gate is re-executed live whenever it is triggered.** *(Behavior
+  change.)* When any intent carries a concurrency operator (`merges_responses` /
+  `tolerates_partial_failure` / `times_out_in`), `build` now runs `gates.race`
+  (e.g. `go test -race`) itself and grades the live exit status — it no longer
+  trusts the `review.race_gate.exit_status` the ledger recorded. **A ledger that
+  narrated a passing `-race` run but whose implementation has a real data race is
+  now refused by `build`** where it previously passed. (When `gates.race` is
+  byte-identical to `gates.test` and the behavioral gate already ran green this
+  build — e.g. the non-Go stacks, which have no separate `-race` — the redundant
+  second run is skipped.)
+- **Format detection no longer sniffs appended keys.** `isNewFormat` now keys
+  only on structural, authored-at-creation top-level keys (`ledger_format`,
+  `spec_sha256`, `derivation_notice`, `suite`). `history`, `change_events`, and
+  `derivation` are appended to *any* ledger by `repair`/`evolve`, so sniffing
+  them silently flipped a repaired legacy ledger to new-format and then
+  mis-linted it. A post-repair legacy ledger now stays legacy, and `trials/sgx`
+  again validates as the legacy at-scale trial it is.
+- **The extraction-fidelity gate arms on a `candidate_total` partition, not only
+  on `provenance: extracted`.** Any ledger that records a `fidelity:` block with
+  a `candidate_total` now has its round-trip arithmetic checked
+  (`passed + confirmed_gaps == candidate_total`, non-empty evidence), so a
+  fidelity partition can no longer be recorded without being validated.
+- **`repair` re-pins the frozen oracle.** After a scaffolding-only defect-fix
+  swap, `repair` now updates the ledger's `suite.oracles` pin to the new file
+  hash, so `check` passes on the repaired tree without a manual re-pin.
+
+### Added
+- **`build --gate-timeout N`** — overrides the per-gate execution timeouts
+  (defaults: 300 s for the compile gate, 600 s for the behavioral/race gates)
+  with a single N-second value, for slow toolchains or tight CI budgets.
+- **`build-lock.yaml` records `driver_version`** — the provenance stamp now
+  carries the driver version that produced the bundle.
+
+### Fixed
+- **Freeze completeness — `check` fails on an unpinned frozen test.** A test file
+  living under the suite tree that is *not* listed in `suite.oracles` now fails
+  `check`, closing the gap where an unpinned (thus unfrozen, mutable) test file
+  could sit beside the frozen ones and escape the freeze.
+- **Timed-out gate subprocesses are killed as a group.** `runShell` now signals
+  the gate command's process *group* on timeout, so a gate that spawns children
+  and then hangs no longer leaves orphaned processes running after the driver
+  moves on.
+- **The Ruby defect-valve assertion pattern.** The assertion-preservation matcher
+  in `repair` could never match Minitest::Spec `must_*` / `wont_*` expectations,
+  so a Ruby scaffolding diff that actually touched an assertion could have slipped
+  the control. The pattern now matches that family.
+- **Documentation and skill corrections.** Removed the non-existent `--strict`
+  flag and the `STATUS.md`-rendering claims from the docs and skills, corrected
+  the README build transcript to the driver's real output strings, and brought
+  the HTML reference / ledger-format / security pages in line with the binary.
+
+### Migration
+- **No ledger-schema change; some gates now bite where they trusted a recorded
+  value.** No field was added, removed, or renamed in `tests/intent-map.yaml`, so
+  no edit is required to parse an existing ledger. But a ledger that *narrated* a
+  green gate it cannot actually reproduce will now be refused:
+  - **Concurrent specs:** ensure the implementation genuinely passes `gates.race`
+    live — the recorded `review.race_gate.exit_status` is no longer trusted.
+  - **Frozen suites:** list **every** test file under the suite tree in
+    `suite.oracles` (pin it), or `check` now reports it as unpinned.
+  - **Fidelity blocks:** any `fidelity:` block carrying a `candidate_total` now
+    has its arithmetic validated even without `provenance: extracted`.
+  - **Repaired legacy ledgers** stay legacy after this release (they no longer
+    flip to new-format on an appended `history`) — no action required.
+
 ## [0.4.0] — 2026-07-03
 
 First public release. intentpkg moves from a private development repository to a
@@ -159,4 +233,5 @@ honesty, and robustness rather than new pipeline capability.
   next-step commands, which were unrunnable from the user's working directory;
   they now print the actual path.
 
+[0.5.0]: https://github.com/intentpkg/intentpkg/releases/tag/v0.5.0
 [0.4.0]: https://github.com/intentpkg/intentpkg/releases/tag/v0.4.0
